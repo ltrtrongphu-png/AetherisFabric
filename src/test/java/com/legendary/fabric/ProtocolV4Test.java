@@ -131,17 +131,18 @@ class ProtocolV4Test {
     @Test
     void rejectsUnknownServerKey() throws Exception {
         String json = loadVector();
-        TrustAnchors anchors = trustAnchors(json, "# no trusted key configured\n");
+        TrustAnchors anchors = trustAnchors(json, "");
+        byte[] challenge = scalarBytes(json, "challenge");
+        challenge[1] = (byte) (Integer.parseInt(scalar(json, "keyId")) + 1);
 
         assertThrows(
             IOException.class,
             () -> ProtocolV4.verifyChallenge(
-                scalarBytes(json, "challenge"), anchors,
+                challenge, anchors,
                 Long.parseLong(scalar(json, "timestampMillis"))
             )
         );
     }
-
     @Test
     void rejectsReportWithTooManyEntries() {
         List<ProtocolV4.ModEntry> entries = new ArrayList<>();
