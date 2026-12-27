@@ -9,12 +9,14 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.spec.NamedParameterSpec;
 import java.security.spec.XECPrivateKeySpec;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
@@ -59,6 +61,101 @@ class ProtocolV4Test {
     void compressionProducesZlibStream() throws Exception {
         byte[] bytes = ProtocolV4.compress("Legendary protocol v4".getBytes(StandardCharsets.UTF_8));
         assertEquals(0x78, bytes[0] & 0xff);
+    }
+
+    @Test
+    void rejectsChallengeWithIncorrectLength() throws Exception {
+        String json = loadVector();
+        TrustAnchors anchors = trustAnchors(json, "");
+        byte[] challenge = scalarBytes(json, "challenge");
+
+        assertThrows(
+            IOException.class,
+            () -> ProtocolV4.verifyChallenge(Arrays.copyOf(challenge, challenge.length - 1),
+                anchors, Long.parseLong(scalar(json, "timestampMillis")))
+        );
+    }
+
+    @Test
+    void rejectsExpiredAndFutureChallenges() throws Exception {
+        String json = loadVector();
+        TrustAnchors anchors = trustAnchors(json, "");
+        byte[] challenge = scalarBytes(json, "challenge");
+        long timestamp = Long.parseLong(scalar(json, "timestampMillis"));
+
+        assertThrows(IOException.class,
+            () -> ProtocolV4.verifyChallenge(challenge, anchors, timestamp + 30_001L));
+        assertThrows(IOException.class,
+            () -> ProtocolV4.verifyChallenge(challenge, anchors, timestamp - 30_001L));
+    }
+
+    @Test
+    void rejectsTamperedChallengeSignature() throws Exception {
+        String json = loadVector();
+        TrustAnchors anchors = trustAnchors(json, "");
+        byte[] challenge = scalarBytes(json, "challenge");
+        challenge[20] ^= 0x01;
+
+        assertThrows(
+            GeneralSecurityException.class,
+            () -> ProtocolV4.verifyChallenge(
+                challenge, anchors, Long.parseLong(scalar(json, "timestampMillis"))
+            )
+        );
+    }
+
+    @Test
+    void rejectsRevokedServerKey() throws Exception {
+        String json = loadVector();
+        TrustAnchors anchors = trustAnchors(json, "revoked:" + scalar(json, "keyId") + "\n");
+
+        assertThrows(
+            IOException.class,
+            () -> ProtocolV4.verifyChallenge(
+                scalarBytes(json, "challenge"), anchors,
+                Long.parseLong(scalar(json, "timestampMillis"))
+            )
+        );
+    }
+
+    @Test
+    void rejectsUnknownServerKey() throws Exception {
+        String json = loadVector();
+        TrustAnchors anchors = trustAnchors(json, "# no trusted key configured\n");
+
+        assertThrows(
+            IOException.class,
+            () -> ProtocolV4.verifyChallenge(
+                scalarBytes(json, "challenge"), anchors,
+                Long.parseLong(scalar(json, "timestampMillis"))
+            )
+        );
+    }
+
+    @Test
+    void rejectsReportWithTooManyEntries() {
+        List<ProtocolV4.ModEntry> entries = new ArrayList<>();
+        ProtocolV4.ModEntry entry = new ProtocolV4.ModEntry("example", "1.0", new byte[0]);
+        for (int i = 0; i <= ProtocolV4.MAX_ENTRIES; i++) {
+            entries.add(entry);
+        }
+
+        assertThrows(IOException.class, () -> ProtocolV4.serialize(entries));
+    }
+
+    @Test
+    void rejectsHighlyCompressibleInventoryBeforeSending() throws Exception {
+        String json = loadVector();
+        TrustAnchors anchors = trustAnchors(json, "");
+        List<ProtocolV4.ModEntry> entries = new ArrayList<>();
+        for (int i = 0; i < 1_000; i++) {
+            entries.add(new ProtocolV4.ModEntry("same", "1", new byte[0]));
+        }
+
+        assertThrows(
+            IOException.class,
+            () -> ProtocolV4.answer(scalarBytes(json, "challenge"), anchors, entries)
+        );
     }
 
     @Test
@@ -119,6 +216,21 @@ class ProtocolV4Test {
             for (int i = 0; i < packets.size(); i++) {
                 assertArrayEquals(HEX.parseHex(expectedPackets.get(i)), packets.get(i), "Paper packet " + i);
             }
+        } finally {
+            Files.deleteIfExists(trustFile);
+        }
+    }
+
+    private static TrustAnchors trustAnchors(String json, String extraLines) throws IOException {
+        Path trustFile = Files.createTempFile("legendary-trust-", ".txt");
+        try {
+            Files.writeString(
+                trustFile,
+                scalar(json, "keyId") + ":" + Base64.getEncoder().encodeToString(scalarBytes(json, "ed25519PublicRaw"))
+                    + "\n" + extraLines,
+                StandardCharsets.UTF_8
+            );
+            return TrustAnchors.load(trustFile);
         } finally {
             Files.deleteIfExists(trustFile);
         }
