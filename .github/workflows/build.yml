@@ -13,10 +13,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: legendary-fabric-$"+"{{ github.ref }}-$"+"{{ github.sha }}
-  cancel-in-progress: false
-
 jobs:
   build:
     name: Minecraft 1.21.4 / Java 21
