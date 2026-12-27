@@ -8,7 +8,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: legendaryfabric-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  # One active run per branch/PR ref; newer commits supersede older CI attempts.
+  group: legendaryfabric-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
