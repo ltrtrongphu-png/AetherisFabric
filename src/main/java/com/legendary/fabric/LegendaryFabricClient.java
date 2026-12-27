@@ -14,6 +14,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class LegendaryFabricClient implements ClientModInitializer {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {
@@ -28,6 +29,7 @@ public final class LegendaryFabricClient implements ClientModInitializer {
      */
     private static final AtomicBoolean CHALLENGE_IN_FLIGHT = new AtomicBoolean();
     private static final AtomicLong LAST_CHALLENGE_NANOS = new AtomicLong();
+    private static final AtomicReference<Object> LAST_CHALLENGE_CONNECTION = new AtomicReference<>();
     private static final long MIN_CHALLENGE_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(1);
 
     private volatile TrustAnchors anchors;
@@ -54,6 +56,10 @@ public final class LegendaryFabricClient implements ClientModInitializer {
             }
 
             byte[] challenge = payload.bytes();
+            Object previousConnection = LAST_CHALLENGE_CONNECTION.getAndSet(expectedConnection);
+            if (previousConnection != expectedConnection) {
+                LAST_CHALLENGE_NANOS.set(0L);
+            }
             if (!CHALLENGE_IN_FLIGHT.compareAndSet(false, true)) {
                 return;
             }
