@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "legendarymod",
-  "version": "$"+"{version}",
+  "version": "4.0.0",
   "name": "LegendaryMod",
   "description": "Client companion for LegendaryPaper. Sends protocol v4 mod inventory reports to trusted Legendary servers.",
   "authors": [
