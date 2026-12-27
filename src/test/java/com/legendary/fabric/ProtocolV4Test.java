@@ -162,9 +162,15 @@ class ProtocolV4Test {
             entries.add(new ProtocolV4.ModEntry("same", "1", new byte[0]));
         }
 
+        ProtocolV4.Challenge verified = ProtocolV4.verifyChallenge(
+            scalarBytes(json, "challenge"),
+            anchors,
+            Long.parseLong(scalar(json, "timestampMillis"))
+        );
+
         assertThrows(
             IOException.class,
-            () -> ProtocolV4.answer(scalarBytes(json, "challenge"), anchors, "4.0.0", entries)
+            () -> ProtocolV4.answer(verified, "4.0.0", entries)
         );
     }
 
