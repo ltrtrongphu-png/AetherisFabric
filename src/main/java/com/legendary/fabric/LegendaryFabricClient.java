@@ -103,9 +103,15 @@ public final class LegendaryFabricClient implements ClientModInitializer {
                 );
             }
 
+            // Verify the server before touching mod files or hashing the local inventory.
+            ProtocolV4.Challenge verified = ProtocolV4.verifyChallenge(challenge, trust);
+            if ((verified.flags() & 1) == 0) {
+                throw new IllegalStateException("Server did not request mod inventory");
+            }
+
             // Refresh on every server challenge so heartbeat reports do not use stale inventory.
             List<ProtocolV4.ModEntry> mods = ModScanner.scan();
-            List<byte[]> packets = ProtocolV4.answer(challenge, trust, modVersion, mods);
+            List<byte[]> packets = ProtocolV4.answer(verified, modVersion, mods);
 
             client.execute(() -> {
                 // Do not disclose a previous server's inventory to a newly connected server.
