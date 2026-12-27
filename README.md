@@ -61,7 +61,7 @@ GitHub Actions produces one release artifact containing only `LegendaryFabric-4.
 - AES-256-GCM; zlib; at most 16 chunks and 24,576 bytes per packet.
 - Decompressed reports are capped at 2 MiB and a 20:1 compression ratio, matching LegendaryPaper.
 
-The authoritative vectors are in LegendaryPaper `src/test/resources/protocol-vectors-v4.json`; the same file is mirrored here. Fabric's golden-vector test verifies the signed challenge, exact report bytes, zlib semantics and every encrypted response chunk against the Paper vector.
+The authoritative vectors are in LegendaryPaper `src/test/resources/protocol-vectors-v4.json`; the same file is mirrored here byte-for-byte. The packaging CI job fetches the Paper main-branch vector and fails if the Fabric copy drifts. Fabric's golden-vector test verifies the signed challenge, exact report bytes, zlib semantics and every encrypted response chunk against the Paper vector.
 
 ## Security note
 
