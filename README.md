@@ -1,82 +1,73 @@
-# LegendaryPlugin Add-on (Paper 26.3) v4.0.0
+# LegendaryFabric
 
-Plugin Paper xác thực client **LegendaryMod**, đối chiếu allowlist, cảnh báo staff, chặn người chơi chưa
-xác minh tương tác với thế giới (Verification Gate), và giấu rương/thùng khỏi hack xem bản đồ từ xa
-(ContainerGuard). Giao thức mạng: **v4** (không tương thích v3; mod và plugin phải cùng bản 4.0.0).
+The Fabric client companion for [LegendaryPaper](https://github.com/ltrtrongphu-png/LegendaryPaper). This repository contains a client mod, not a Bukkit/Paper server plugin. Server-side policy and enforcement remain in LegendaryPaper.
 
-## Yêu cầu
-- Server **Paper 26.3** (không dùng NMS/reflection, chỉ API Paper), **Java 25**.
-- Build bằng Maven + JDK 25. Chỉ dùng API công khai.
+## One-JAR support
 
-## Build và kiểm thử
-    mvn -B clean verify
-`verify` chạy bộ test thuần JDK (mã hóa, giao thức, keystore, gate, vector chuẩn `protocol-vectors-v4.json`).
-File: `target/LegendaryPluginAddon-4.0.0.jar` -> thư mục `plugins/`.
-`paper-api` đang khai báo theo dải phiên bản `[26.3.build,)` trong `pom.xml`: nếu Maven không phân giải được,
-mở https://docs.papermc.io/paper/dev/getting-started/paper-plugins/ và `repo.papermc.io` để lấy số build 26.3
-mới nhất rồi ghim cứng vào `pom.xml`.
+The distribution is **one file: `LegendaryFabric-4.0.0.jar`** for Minecraft Java **1.21.4 through 1.21.11**. Do not choose a separate JAR for 1.21.11.
 
-## Cài đặt
-1. Chạy server một lần: plugin tự sinh `plugins/LegendaryPluginAddon/keys/server_1_private.key` và
-   `server_1_public.key` (số `1` = `handshake.key-id`). **Không bao giờ chia sẻ file private.**
-   Nếu có khóa v3 cũ (`server_private.key`/`server_public.key`), plugin tự chuyển thành `server_1_*` và đổi
-   tên bản cũ thành `*.v3.bak` (chỉ cho keyId 1).
-2. `legendary exportkey` (console hoặc admin) in đúng **một dòng** dạng `keyId:base64`. Dán nguyên dòng vào
-   `legendary-trustanchor.txt` của mod rồi build mod.
-3. Chạy lệnh bước build mod in ra: `legendary allow legendarymod <sha256>` để khóa hash mod (bắt buộc).
-4. Cho tài khoản staff tin cậy vào với bộ mod chuẩn, rồi `legendary allowall <tên>` cho các mod còn lại.
-5. Khi thử nghiệm đặt `handshake.kick-if-missing-mod: false` (và cân nhắc `verification-gate.enabled`).
+The shared JAR is built against the 1.21.4 toolchain and remapped to Fabric Intermediary. Minecraft releases through 1.21.11 still use the obfuscated/Intermediary runtime. The identifier bridge resolves the Intermediary class and method names at runtime instead of relying on unmapped `Class.forName` strings.
 
-Xoay khóa: tạo khóa mới bằng cách đổi `handshake.key-id` (ví dụ 2), khởi động lại, thêm dòng `2:...` vào Trust
-Anchor của mod (giữ dòng `1:` cho tới khi mọi người chơi đã cập nhật), sau đó mới thêm `revoked:1`.
+CI compiles and runs the protocol test suite against **all eight patch releases** (1.21.4, 1.21.5, 1.21.6, 1.21.7, 1.21.8, 1.21.9, 1.21.10 and 1.21.11), then packages and uploads **only one** distributable JAR. These are compile/unit-test compatibility checks; the intermediate versions are not each launched as full Minecraft clients. A live client-to-LegendaryPaper runtime test is still required before calling every release fully runtime-verified.
 
-## Verification Gate (mới)
-Mỗi người chơi vào trạng thái **PENDING** cho tới khi nộp một báo cáo hợp lệ (đã giải mã, giải nén, phân
-tích được) -> **VERIFIED**. Khi còn PENDING, plugin hủy: tương tác khối/thực thể, mở kho, đặt/phá khối, vứt/nhặt
-đồ. Người có quyền `legendary.addon.bypass.handshake` được miễn (tính động, đổi quyền có hiệu lực ngay).
-Lỗi bất ngờ trong gate luôn **đóng** (hạn chế người chơi, không mở). Cấu hình:
+Requirements: Java 21+, Fabric Loader and the Fabric API build matching the installed Minecraft version.
 
-    verification-gate:
-      enabled: true
-      revert-on-heartbeat-failure: false   # true: nhịp tim thất bại -> thử lại tối đa 3 lần rồi trả về PENDING
-      message-cooldown-seconds: 3
+## Client features
 
-Gate xét theo "đã nộp báo cáo hợp lệ", **không** theo allowlist (mod lạ chỉ báo staff). ContainerGuard không
-tiết lộ rương thật cho người chơi đang bị hạn chế.
+- Registers `legendary:challenge` (S2C) and `legendary:report` (C2S).
+- Verifies the 159-byte Ed25519-signed protocol v4 challenge against pinned server trust anchors.
+- Rejects invalid signatures, unknown/revoked keys, expired challenges, malformed lengths and protocol mismatch.
+- Generates per-round X25519 ephemeral keys/nonces; derives AES-256 session keys with HKDF-SHA256.
+- Scans Fabric Loader mod metadata and SHA-256 hashes regular-file mod origins on each handshake/heartbeat.
+- Serializes reports in Java modified-UTF format, zlib compresses them, and sends AES-256-GCM chunks.
+- Bounds packet sizes, prevents challenge queue buildup, and binds each report to the server connection that issued its challenge.
+- Verifies the server signature and scan flags before reading or hashing local mod files.
+- Keeps cryptography, hashing and compression off the render thread.
 
-## Lệnh (`/legendary`, alias `/lg`, `/laddon`, `/modguard`) - quyền `legendary.addon.admin`
-`reload`, `info <người>` (hiện PENDING/VERIFIED), `allow <modid> <sha256|*>`, `disallow <modid> [sha256|*]`,
-`allowall <người>`, `list [modid]`, `guard-status`, `exportkey`. Lệnh dùng Brigadier (có gợi ý tab).
-Đổi `handshake.key-id` cần **khởi động lại**; `reload` chỉ cảnh báo.
+## Pair with LegendaryPaper
 
-## Quyền
-`legendary.addon.admin`, `legendary.addon.notify` (mặc định OP), `legendary.addon.bypass.handshake`
-(không ai; cho người chơi Bedrock/Geyser), `legendary.addon.bypass.containerguard` (mặc định OP).
+1. Install LegendaryPaper and start the server.
+2. Run `/legendary exportkey` or `legendary exportkey` in console.
+3. Copy the public `keyId:base64` line. Never copy or share the private key.
+4. Paste it into `config/legendary-trustanchor.txt` in the Minecraft instance.
+5. Restart the client and join the server.
 
-## Giao thức v4 (tóm tắt, bản đầy đủ: `PROTOCOL-CONTRACT.md` trong gói tài liệu SDD)
-Challenge 159 byte ký Ed25519 (+ khóa X25519 tạm), báo cáo chia chunk AES-256-GCM với khóa HKDF-SHA256 và AAD
-ràng buộc phiên bản/keyId/challengeId/chỉ số. Giới hạn: tối đa 16 chunk, 393.216 byte mã hóa, giải nén <= 2 MiB
-và tỷ lệ 20:1, zlib không được thừa byte, <= 4096 mục, challenge tối đa 30 giây tuổi. Chỉ hủy bộ đếm giờ kick
-SAU KHI báo cáo giải mã + giải nén + phân tích thành công. Gói sai phiên bản được báo `VERSION_MISMATCH`.
+A missing trust-anchor file is created with comments on first launch. Add `revoked:keyId` to revoke a compromised key.
 
-## Cấu hình
-`config.yml` có `config-version: 2`. Khi nâng cấp từ bản cũ, plugin sao lưu `config.yml.bak-v<N>`, bổ sung khóa
-còn thiếu (kèm chú thích) và thay thông điệp kick mặc định cũ nhắc "Fabric 1.20.4". Ghi file lỗi thì không làm
-plugin dừng.
+## Build
 
-## Giới hạn cần biết
-- Client không được xác thực bằng mật mã: một chương trình tự viết vẫn nộp được báo cáo "sạch" đúng định dạng.
-  Đây là giới hạn bản chất. Gate chỉ buộc **có** một báo cáo hợp lệ, không chứng minh client trung thực.
-- Gate hủy sự kiện ở mức `HIGHEST`; plugin khác chạy sau (`MONITOR` không hủy được) hoặc bật lại sự kiện đã hủy
-  bằng `ignoreCancelled=false` ở mức cao hơn có thể vô hiệu hóa nó. Gate không chặn lệnh và chat.
-- OP / người có quyền bypass nhìn thấy rương thật (ContainerGuard cũng bypass cho `...bypass.containerguard`).
-- **Folia chưa được bật** (`folia-supported` không có trong `paper-plugin.yml`); ContainerGuard chưa viết lại
-  theo region. Làm ở đợt sau theo yêu cầu.
-- Quyền file khóa private (`600`) chỉ áp dụng trên hệ POSIX; trên Windows hãy tự giới hạn quyền thư mục `keys/`.
+Requires JDK 21 and Gradle 9.2.1.
 
-## Chưa kiểm chứng (cần build thật để xác nhận)
-Phần logic thuần JDK đã được test (35 kiểm tra). Các lớp dùng API Paper chưa được biên dịch trong môi trường
-soạn thảo: `LifecycleEvents.COMMANDS` + `registrar().register(node, description, aliases)`,
-`Player#getScheduler().run`, `Bukkit.getAsyncScheduler().runNow`, `getComponentLogger`, API chú thích của
-`YamlConfiguration` (`setComments`/`getComments`/`setInlineComments`), `JavaPlugin#getTextResource`, và dải phiên
-bản `paper-api`. Nếu `mvn -B clean verify` báo lỗi, dán log để sửa.
+Build the shared release JAR:
+
+```sh
+gradle --no-daemon -Pminecraft_version=1.21.4 -Pfabric_api_version=0.119.4+1.21.4 -Ploader_version=0.16.9 clean test build
+```
+
+Run the endpoint checks locally:
+
+```sh
+gradle --no-daemon -Pminecraft_version=1.21.4 -Pfabric_api_version=0.119.4+1.21.4 -Ploader_version=0.16.9 clean test
+gradle --no-daemon -Pminecraft_version=1.21.11 -Pfabric_api_version=0.141.7+1.21.11 -Ploader_version=0.18.1 clean test
+```
+
+GitHub Actions compiles/tests all eight supported patch releases before packaging. The packaging job builds the shared Intermediary JAR once and uploads one artifact containing only `LegendaryFabric-4.0.0.jar`.
+
+## v4 wire contract
+
+- Challenge: 159 bytes; first 95 bytes signed with context `LegendaryMod-v4-Challenge\\0`.
+- Response header: 98 bytes; protocol, keyId, challengeId, client X25519 key, client nonce, chunk index/total and 12-byte IV.
+- AAD: `version || keyId || challengeId || index || total` (22 bytes).
+- Session key: X25519 + HKDF-SHA256; salt `serverNonce || clientNonce`; info `LegendaryMod-v4-Session\\0 || challengeId || keyId`.
+- AES-256-GCM; zlib; at most 16 chunks and 24,576 bytes per packet.
+- Decompressed reports are capped at 2 MiB and a 20:1 compression ratio, matching LegendaryPaper.
+
+The authoritative vectors are in LegendaryPaper `src/test/resources/protocol-vectors-v4.json`; the same file is mirrored here byte-for-byte. The packaging CI job fetches the Paper main-branch vector and fails if the Fabric copy drifts. Fabric's golden-vector test verifies the signed challenge, exact report bytes, zlib semantics and every encrypted response chunk against the Paper vector.
+
+## Security note
+
+A client report is not cryptographic proof that the client is honest. A modified client can forge or omit its own report. LegendaryPaper must enforce gameplay rules server-side and treat the inventory as a signal, not attestation. The trust anchor authenticates the server challenge, not the client.
+
+## License
+
+MIT.
