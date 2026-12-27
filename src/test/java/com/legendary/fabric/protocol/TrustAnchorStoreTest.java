@@ -23,7 +23,7 @@ class TrustAnchorStoreTest {
                 new ByteArrayInputStream("# example\n".getBytes(StandardCharsets.UTF_8)));
         assertTrue(Files.exists(path));
         Files.writeString(path,
-                "# server public key\n1:d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n");
+                "# server public key\n1:11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n");
         Map<Integer, java.security.PublicKey> result =
                 TrustAnchorStore.parseLines(Files.readAllLines(path));
         assertEquals(1, result.size());
