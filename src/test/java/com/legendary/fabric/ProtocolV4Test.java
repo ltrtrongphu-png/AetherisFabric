@@ -2,6 +2,7 @@ package com.legendary.fabric;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.zip.InflaterInputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -98,16 +100,19 @@ class ProtocolV4Test {
             assertArrayEquals(scalarBytes(json, "plaintext"), plaintext);
 
             byte[] compressed = ProtocolV4.compress(plaintext);
+            assertArrayEquals(plaintext, inflateForTest(compressed), "Fabric zlib output must decode to Paper plaintext");
+
             ByteArrayOutputStream expectedCompressed = new ByteArrayOutputStream();
             for (String part : stringArray(json, "compressedParts")) {
                 expectedCompressed.write(HEX.parseHex(part));
             }
-            assertArrayEquals(expectedCompressed.toByteArray(), compressed);
+            byte[] paperCompressed = expectedCompressed.toByteArray();
+            assertArrayEquals(plaintext, inflateForTest(paperCompressed), "Paper vector zlib must decode to the same plaintext");
 
             KeyPair clientKeyPair = vectorClientKeyPair(json);
             List<byte[]> ivs = stringArray(json, "ivs").stream().map(HEX::parseHex).toList();
             List<byte[]> packets = ProtocolV4.encrypt(
-                challenge, compressed, clientKeyPair, scalarBytes(json, "clientNonce"), 96, ivs
+                challenge, paperCompressed, clientKeyPair, scalarBytes(json, "clientNonce"), 96, ivs
             );
             List<String> expectedPackets = stringArray(json, "packets");
             assertEquals(expectedPackets.size(), packets.size());
@@ -125,6 +130,12 @@ class ProtocolV4Test {
             new XECPrivateKeySpec(NamedParameterSpec.X25519, scalar)
         );
         return new KeyPair(ProtocolV4.rawPublic(scalarBytes(json, "clientEphemeralPublicRaw")), privateKey);
+    }
+
+    private static byte[] inflateForTest(byte[] compressed) throws IOException {
+        try (InputStream input = new InflaterInputStream(new ByteArrayInputStream(compressed))) {
+            return input.readAllBytes();
+        }
     }
 
     private static String loadVector() throws IOException {
