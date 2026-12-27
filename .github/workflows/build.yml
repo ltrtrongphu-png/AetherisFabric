@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - minecraft: "1.21.4"
@@ -36,7 +37,7 @@ jobs:
         with:
           gradle-version: "9.2.1"
       - name: Compile and test compatibility
-        run: gradle --no-daemon -Pminecraft_version="${{ matrix.minecraft }}" -Pfabric_api_version="${{ matrix.fabric_api }}" -Ploader_version="${{ matrix.loader }}" clean test build
+        run: gradle --no-daemon -Pminecraft_version="${{ matrix.minecraft }}" -Pfabric_api_version="${{ matrix.fabric_api }}" -Ploader_version="${{ matrix.loader }}" clean test
 
   single-jar:
     name: Package one shared JAR (1.21.4–1.21.11)
