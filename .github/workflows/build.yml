@@ -1,14 +1,15 @@
 name: Fabric build and protocol tests
 on:
+  # Feature branches are validated by their PR event; avoid duplicate push + PR builds.
   push:
-    branches: [main, "feature/**"]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  # One active run per branch/PR ref; newer commits supersede older CI attempts.
+  # New commits supersede older CI attempts for the same branch/PR ref.
   group: legendaryfabric-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
