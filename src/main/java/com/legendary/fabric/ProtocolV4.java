@@ -63,7 +63,13 @@ final class ProtocolV4 {
     static List<byte[]> answer(
         byte[] wire, TrustAnchors anchors, String selfVersion, List<ModEntry> mods
     ) throws Exception {
-        Challenge challenge = verifyChallenge(wire, anchors);
+        return answer(verifyChallenge(wire, anchors), selfVersion, mods);
+    }
+
+    static List<byte[]> answer(Challenge challenge, String selfVersion, List<ModEntry> mods) throws Exception {
+        if (challenge == null) {
+            throw new IOException("Missing verified challenge");
+        }
         if ((challenge.flags() & 1) == 0) {
             throw new IOException("Server did not request mod inventory");
         }
