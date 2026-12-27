@@ -17,8 +17,6 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -85,9 +83,14 @@ class ProtocolV4Test {
 
             List<ProtocolV4.ModEntry> entries = new ArrayList<>();
             for (String line : stringArray(json, "entries")) {
-                String[] fields = line.split("\\|", -1);
+                int first = line.indexOf('|');
+                int second = line.indexOf('|', first + 1);
+                assertTrue(first > 0 && second > first, "Malformed vector entry");
+                String id = line.substring(0, first);
+                String version = line.substring(first + 1, second);
+                String hash = line.substring(second + 1);
                 entries.add(new ProtocolV4.ModEntry(
-                    fields[0], fields[1], fields[2].isEmpty() ? new byte[0] : HEX.parseHex(fields[2])
+                    id, version, hash.isEmpty() ? new byte[0] : HEX.parseHex(hash)
                 ));
             }
 
@@ -132,11 +135,16 @@ class ProtocolV4Test {
     }
 
     private static String scalar(String json, String name) {
-        Matcher matcher = Pattern.compile(
-            "\\"" + Pattern.quote(name) + "\\"\\s*:\\s*\\"([^\\"]*)\\""
-        ).matcher(json);
-        assertTrue(matcher.find(), "Missing JSON scalar: " + name);
-        return matcher.group(1);
+        String marker = "\"" + name + "\"";
+        int key = json.indexOf(marker);
+        assertTrue(key >= 0, "Missing JSON scalar: " + name);
+        int colon = json.indexOf(':', key + marker.length());
+        assertTrue(colon >= 0, "Missing scalar colon: " + name);
+        int start = json.indexOf('"', colon + 1);
+        assertTrue(start >= 0, "Missing scalar value: " + name);
+        int end = json.indexOf('"', start + 1);
+        assertTrue(end > start, "Unterminated scalar value: " + name);
+        return json.substring(start + 1, end);
     }
 
     private static byte[] scalarBytes(String json, String name) {
@@ -144,16 +152,27 @@ class ProtocolV4Test {
     }
 
     private static List<String> stringArray(String json, String name) {
-        Matcher array = Pattern.compile(
-            "\\"" + Pattern.quote(name) + "\\"\\s*:\\s*\\[(.*?)\\]",
-            Pattern.DOTALL
-        ).matcher(json);
-        assertTrue(array.find(), "Missing JSON array: " + name);
-        Matcher values = Pattern.compile("\\"([^\\"]*)\\"").matcher(array.group(1));
-        List<String> result = new ArrayList<>();
-        while (values.find()) {
-            result.add(values.group(1));
+        String marker = "\"" + name + "\"";
+        int key = json.indexOf(marker);
+        assertTrue(key >= 0, "Missing JSON array: " + name);
+        int open = json.indexOf('[', key + marker.length());
+        assertTrue(open >= 0, "Missing array start: " + name);
+        int close = json.indexOf(']', open + 1);
+        assertTrue(close > open, "Missing array end: " + name);
+
+        String body = json.substring(open + 1, close);
+        List<String> values = new ArrayList<>();
+        int cursor = 0;
+        while (cursor < body.length()) {
+            int start = body.indexOf('"', cursor);
+            if (start < 0) {
+                break;
+            }
+            int end = body.indexOf('"', start + 1);
+            assertTrue(end > start, "Unterminated string in array: " + name);
+            values.add(body.substring(start + 1, end));
+            cursor = end + 1;
         }
-        return result;
+        return values;
     }
 }
