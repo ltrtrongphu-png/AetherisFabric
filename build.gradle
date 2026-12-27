@@ -13,6 +13,7 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${api}"
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand 'version': project.version } }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
