@@ -55,6 +55,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.2.1"
+      - name: Verify protocol vectors match LegendaryPaper
+        shell: bash
+        run: |
+          set -euo pipefail
+          PAPER_VECTOR="$RUNNER_TEMP/paper-protocol-vectors-v4.json"
+          curl --fail --silent --show-error --location \
+            "https://raw.githubusercontent.com/ltrtrongphu-png/LegendaryPaper/main/src/test/resources/protocol-vectors-v4.json" \
+            --output "$PAPER_VECTOR"
+          if ! cmp --silent src/test/resources/protocol-vectors-v4.json "$PAPER_VECTOR"; then
+            diff -u "$PAPER_VECTOR" src/test/resources/protocol-vectors-v4.json || true
+            echo "::error::Fabric protocol test vectors differ from LegendaryPaper main."
+            exit 1
+          fi
       - name: Build the shared Intermediary JAR
         run: gradle --no-daemon -Pminecraft_version="1.21.4" -Pfabric_api_version="0.119.4+1.21.4" -Ploader_version="0.16.9" clean test build
       - name: Validate the single distributable
