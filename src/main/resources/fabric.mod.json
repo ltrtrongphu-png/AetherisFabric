@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "legendarymod",
+  "version": "4.0.0",
+  "name": "LegendaryMod",
+  "description": "Client companion for LegendaryPaper. Sends protocol v4 mod inventory reports to trusted Legendary servers.",
+  "authors": [
+    "LegendaryMod Team"
+  ],
+  "contact": {
+    "sources": "https://github.com/ltrtrongphu-png/LegendaryFabric",
+    "issues": "https://github.com/ltrtrongphu-png/LegendaryFabric/issues"
+  },
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.legendary.fabric.LegendaryFabricClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.9",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": ">=0.119.4+1.21.4"
+  }
+}
