@@ -6,6 +6,7 @@ import java.math.BigInteger;
 import java.nio.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
+import java.security.interfaces.XECPublicKey;
 import java.security.spec.*;
 import java.util.*;
 import java.util.regex.Pattern;
