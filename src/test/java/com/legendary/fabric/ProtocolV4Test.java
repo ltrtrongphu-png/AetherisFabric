@@ -3,6 +3,7 @@ package com.legendary.fabric;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -55,6 +56,15 @@ class ProtocolV4Test {
         assertEquals(0, bytes[0]);
         assertEquals(5, bytes[1]);
         assertTrue(bytes.length > 40);
+    }
+
+    @Test
+    void reportCarriesTheSuppliedClientVersion() throws Exception {
+        byte[] report = ProtocolV4.serialize("9.8.7", List.of());
+        try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(report))) {
+            assertEquals("9.8.7", input.readUTF());
+            assertEquals(0, input.readUnsignedShort());
+        }
     }
 
     @Test
@@ -154,7 +164,7 @@ class ProtocolV4Test {
 
         assertThrows(
             IOException.class,
-            () -> ProtocolV4.answer(scalarBytes(json, "challenge"), anchors, entries)
+            () -> ProtocolV4.answer(scalarBytes(json, "challenge"), anchors, "4.0.0", entries)
         );
     }
 
