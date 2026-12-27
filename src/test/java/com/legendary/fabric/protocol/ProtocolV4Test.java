@@ -69,6 +69,22 @@ class ProtocolV4Test {
     }
 
     @Test
+    void encodesThePaperChunkVectorByteForByte() throws Exception {
+        byte[] packet = ProtocolV4.encodeChunk(
+                Integer.parseInt(vectorField("keyId")),
+                HEX.parseHex(vectorField("challengeId")),
+                HEX.parseHex(vectorField("clientEphemeralPublicRaw")),
+                HEX.parseHex(vectorField("clientNonce")),
+                0,
+                Integer.parseInt(vectorField("maxChunks")),
+                HEX.parseHex(vectorArray("ivs").get(0)),
+                HEX.parseHex(vectorArray("compressedParts").get(0)),
+                HEX.parseHex(vectorField("sessionKey")));
+
+        assertEquals(vectorArray("packets").get(0), HEX.formatHex(packet));
+    }
+
+    @Test
     void createsBoundedReportChunksForThePaperPlugin() throws Exception {
         PublicKey publicKey = ProtocolV4.ed25519PublicKeyFromRaw(HEX.parseHex(vectorField("ed25519PublicRaw")));
         ProtocolV4.Challenge challenge = ProtocolV4.verifyChallenge(
@@ -98,19 +114,27 @@ class ProtocolV4Test {
     }
 
     private static List<ProtocolV4.ModEntry> vectorEntries() throws IOException {
-        String json = vectorJson();
-        Matcher array = Pattern.compile("\"entries\"\\s*:\\s*\\[(.*?)]", Pattern.DOTALL).matcher(json);
-        if (!array.find()) {
-            throw new IOException("Không tìm thấy entries trong protocol vector.");
-        }
-        Matcher values = Pattern.compile("\"([^\"]*)\"").matcher(array.group(1));
         List<ProtocolV4.ModEntry> result = new ArrayList<>();
-        while (values.find()) {
-            String[] fields = values.group(1).split("\\|", -1);
+        for (String entry : vectorArray("entries")) {
+            String[] fields = entry.split("\\|", -1);
             if (fields.length != 3) {
                 throw new IOException("Entry không đúng định dạng trong protocol vector.");
             }
             result.add(new ProtocolV4.ModEntry(fields[0], fields[1], fields[2]));
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<String> vectorArray(String name) throws IOException {
+        Matcher array = Pattern.compile("\"" + Pattern.quote(name) + "\"\\s*:\\s*\\[(.*?)]", Pattern.DOTALL)
+                .matcher(vectorJson());
+        if (!array.find()) {
+            throw new IOException("Không tìm thấy mảng " + name + " trong protocol vector.");
+        }
+        Matcher values = Pattern.compile("\"([^\"]*)\"").matcher(array.group(1));
+        List<String> result = new ArrayList<>();
+        while (values.find()) {
+            result.add(values.group(1));
         }
         return List.copyOf(result);
     }
