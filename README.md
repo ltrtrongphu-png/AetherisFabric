@@ -8,7 +8,7 @@ The distribution is **one file: `LegendaryFabric-4.0.0.jar`** for Minecraft Java
 
 The shared JAR is built against the 1.21.4 toolchain and remapped to Fabric Intermediary. Minecraft releases through 1.21.11 still use the obfuscated/Intermediary runtime. The identifier bridge resolves the Intermediary class and method names at runtime instead of relying on unmapped `Class.forName` strings.
 
-CI separately compiles and tests the source on both endpoint toolchains (1.21.4 and 1.21.11), then packages and uploads **only one** distributable JAR. Intermediate patch releases are covered by the declared metadata range, but are not individually launched in CI. A live client-to-LegendaryPaper runtime test is still required before calling every release fully runtime-verified.
+CI compiles and runs the protocol test suite against **all eight patch releases** (1.21.4, 1.21.5, 1.21.6, 1.21.7, 1.21.8, 1.21.9, 1.21.10 and 1.21.11), then packages and uploads **only one** distributable JAR. These are compile/unit-test compatibility checks; the intermediate versions are not each launched as full Minecraft clients. A live client-to-LegendaryPaper runtime test is still required before calling every release fully runtime-verified.
 
 Requirements: Java 21+, Fabric Loader and the Fabric API build matching the installed Minecraft version.
 
@@ -21,6 +21,7 @@ Requirements: Java 21+, Fabric Loader and the Fabric API build matching the inst
 - Scans Fabric Loader mod metadata and SHA-256 hashes regular-file mod origins on each handshake/heartbeat.
 - Serializes reports in Java modified-UTF format, zlib compresses them, and sends AES-256-GCM chunks.
 - Bounds packet sizes, prevents challenge queue buildup, and binds each report to the server connection that issued its challenge.
+- Verifies the server signature and scan flags before reading or hashing local mod files.
 - Keeps cryptography, hashing and compression off the render thread.
 
 ## Pair with LegendaryPaper
@@ -43,14 +44,14 @@ Build the shared release JAR:
 gradle --no-daemon -Pminecraft_version=1.21.4 -Pfabric_api_version=0.119.4+1.21.4 -Ploader_version=0.16.9 clean test build
 ```
 
-Run endpoint compatibility checks:
+Run the endpoint checks locally:
 
 ```sh
-gradle --no-daemon -Pminecraft_version=1.21.4 -Pfabric_api_version=0.119.4+1.21.4 -Ploader_version=0.16.9 clean test build
-gradle --no-daemon -Pminecraft_version=1.21.11 -Pfabric_api_version=0.141.1+1.21.11 -Ploader_version=0.18.1 clean test build
+gradle --no-daemon -Pminecraft_version=1.21.4 -Pfabric_api_version=0.119.4+1.21.4 -Ploader_version=0.16.9 clean test
+gradle --no-daemon -Pminecraft_version=1.21.11 -Pfabric_api_version=0.141.7+1.21.11 -Ploader_version=0.18.1 clean test
 ```
 
-GitHub Actions produces one release artifact containing only `LegendaryFabric-4.0.0.jar`. It also compiles/tests both endpoint toolchains before packaging.
+GitHub Actions compiles/tests all eight supported patch releases before packaging. The packaging job builds the shared Intermediary JAR once and uploads one artifact containing only `LegendaryFabric-4.0.0.jar`.
 
 ## v4 wire contract
 
