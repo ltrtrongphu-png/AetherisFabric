@@ -10,8 +10,10 @@ permissions:
 concurrency:
   group: legendaryfabric-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
+
 jobs:
-  build:
+  compatibility:
+    name: Compatibility tests (Minecraft ${{ matrix.minecraft }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -33,10 +35,38 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.2.1"
-      - name: Test and build
+      - name: Compile and test compatibility
         run: gradle --no-daemon -Pminecraft_version="${{ matrix.minecraft }}" -Pfabric_api_version="${{ matrix.fabric_api }}" -Ploader_version="${{ matrix.loader }}" clean test build
+
+  single-jar:
+    name: Package one shared JAR (1.21.4–1.21.11)
+    needs: compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.2.1"
+      - name: Build the shared Intermediary JAR
+        run: gradle --no-daemon -Pminecraft_version="1.21.4" -Pfabric_api_version="0.119.4+1.21.4" -Ploader_version="0.16.9" clean test build
+      - name: Validate the single distributable
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAR="build/libs/LegendaryFabric-4.0.0.jar"
+          test -f "$JAR"
+          jar tf "$JAR" | grep -qx 'fabric.mod.json'
+          jar tf "$JAR" | grep -qx 'com/legendary/fabric/LegendaryFabricClient.class'
+          echo "Single distributable:"
+          ls -lh "$JAR"
+          sha256sum "$JAR"
       - uses: actions/upload-artifact@v4
         with:
-          name: LegendaryFabric-4.0.0-MC-${{ matrix.minecraft }}
+          name: LegendaryFabric-4.0.0-MC-1.21.4-to-1.21.11
           path: build/libs/LegendaryFabric-4.0.0.jar
           if-no-files-found: error
