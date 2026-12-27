@@ -18,8 +18,9 @@ Requirements: Java 21+, Fabric Loader and the Fabric API build matching the inst
 - Verifies the 159-byte Ed25519-signed protocol v4 challenge against pinned server trust anchors.
 - Rejects invalid signatures, unknown/revoked keys, expired challenges, malformed lengths and protocol mismatch.
 - Generates per-round X25519 ephemeral keys/nonces; derives AES-256 session keys with HKDF-SHA256.
-- Scans Fabric Loader mod metadata and SHA-256 hashes regular-file mod origins.
+- Scans Fabric Loader mod metadata and SHA-256 hashes regular-file mod origins on each handshake/heartbeat.
 - Serializes reports in Java modified-UTF format, zlib compresses them, and sends AES-256-GCM chunks.
+- Bounds packet sizes, prevents challenge queue buildup, and binds each report to the server connection that issued its challenge.
 - Keeps cryptography, hashing and compression off the render thread.
 
 ## Pair with LegendaryPaper
