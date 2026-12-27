@@ -1,0 +1,9 @@
+# LegendaryMod trust anchors (public keys only).
+# Run /legendary exportkey in the Paper server console.
+# Paste the complete output line below in the format:
+# keyId:base64
+#
+# Preferred runtime location:
+# .minecraft/config/legendarymod/trust-anchors.txt
+#
+# Never put the server private key in this file.

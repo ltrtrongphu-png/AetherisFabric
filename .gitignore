@@ -1,0 +1,16 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# Fabric Loom development files
+run/
+logs/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Local trust anchors and runtime configuration
+config/legendarymod/trust-anchors.txt

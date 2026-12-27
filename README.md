@@ -1,82 +1,92 @@
-# LegendaryPlugin Add-on (Paper 26.3) v4.0.0
+# LegendaryFabric — LegendaryMod client v4.0.0
 
-Plugin Paper xác thực client **LegendaryMod**, đối chiếu allowlist, cảnh báo staff, chặn người chơi chưa
-xác minh tương tác với thế giới (Verification Gate), và giấu rương/thùng khỏi hack xem bản đồ từ xa
-(ContainerGuard). Giao thức mạng: **v4** (không tương thích v3; mod và plugin phải cùng bản 4.0.0).
+**LegendaryFabric is the Fabric client companion for [LegendaryPaper](https://github.com/ltrtrongphu-png/LegendaryPaper).**
+The two repositories are intended to ship together:
 
-## Yêu cầu
-- Server **Paper 26.3** (không dùng NMS/reflection, chỉ API Paper), **Java 25**.
-- Build bằng Maven + JDK 25. Chỉ dùng API công khai.
+- **LegendaryFabric:** client-side Fabric mod. It receives a signed server challenge, validates the
+  server trust anchor, scans Fabric Loader mod metadata, and sends an encrypted protocol v4 report.
+- **LegendaryPaper:** server-side Paper plugin. It verifies the report, applies the mod allowlist and
+  Verification Gate, and enforces the server-side AntiESP layers.
 
-## Build và kiểm thử
-    mvn -B clean verify
-`verify` chạy bộ test thuần JDK (mã hóa, giao thức, keystore, gate, vector chuẩn `protocol-vectors-v4.json`).
-File: `target/LegendaryPluginAddon-4.0.0.jar` -> thư mục `plugins/`.
-`paper-api` đang khai báo theo dải phiên bản `[26.3.build,)` trong `pom.xml`: nếu Maven không phân giải được,
-mở https://docs.papermc.io/paper/dev/getting-started/paper-plugins/ và `repo.papermc.io` để lấy số build 26.3
-mới nhất rồi ghim cứng vào `pom.xml`.
+This repository is a Fabric mod, not a Bukkit/Paper plugin. Do not place this JAR in the server
+`plugins/` folder.
 
-## Cài đặt
-1. Chạy server một lần: plugin tự sinh `plugins/LegendaryPluginAddon/keys/server_1_private.key` và
-   `server_1_public.key` (số `1` = `handshake.key-id`). **Không bao giờ chia sẻ file private.**
-   Nếu có khóa v3 cũ (`server_private.key`/`server_public.key`), plugin tự chuyển thành `server_1_*` và đổi
-   tên bản cũ thành `*.v3.bak` (chỉ cho keyId 1).
-2. `legendary exportkey` (console hoặc admin) in đúng **một dòng** dạng `keyId:base64`. Dán nguyên dòng vào
-   `legendary-trustanchor.txt` của mod rồi build mod.
-3. Chạy lệnh bước build mod in ra: `legendary allow legendarymod <sha256>` để khóa hash mod (bắt buộc).
-4. Cho tài khoản staff tin cậy vào với bộ mod chuẩn, rồi `legendary allowall <tên>` cho các mod còn lại.
-5. Khi thử nghiệm đặt `handshake.kick-if-missing-mod: false` (và cân nhắc `verification-gate.enabled`).
+## Compatibility
 
-Xoay khóa: tạo khóa mới bằng cách đổi `handshake.key-id` (ví dụ 2), khởi động lại, thêm dòng `2:...` vào Trust
-Anchor của mod (giữ dòng `1:` cho tới khi mọi người chơi đã cập nhật), sau đó mới thêm `revoked:1`.
+| Component | Supported target |
+|---|---|
+| Minecraft client | **1.21.4** |
+| Fabric Loader | 0.16.9 or newer |
+| Fabric API | 0.119.4+1.21.4 |
+| Java | 21 |
+| LegendaryPaper | 4.0.0, protocol v4 |
 
-## Verification Gate (mới)
-Mỗi người chơi vào trạng thái **PENDING** cho tới khi nộp một báo cáo hợp lệ (đã giải mã, giải nén, phân
-tích được) -> **VERIFIED**. Khi còn PENDING, plugin hủy: tương tác khối/thực thể, mở kho, đặt/phá khối, vứt/nhặt
-đồ. Người có quyền `legendary.addon.bypass.handshake` được miễn (tính động, đổi quyền có hiệu lực ngay).
-Lỗi bất ngờ trong gate luôn **đóng** (hạn chế người chơi, không mở). Cấu hình:
+LegendaryPaper currently supports a broader Paper server matrix. That does **not** mean a Fabric
+client built for Minecraft 1.21.4 supports every newer Minecraft client version. Fabric client
+compatibility is version-specific and must be built and tested separately.
 
-    verification-gate:
-      enabled: true
-      revert-on-heartbeat-failure: false   # true: nhịp tim thất bại -> thử lại tối đa 3 lần rồi trả về PENDING
-      message-cooldown-seconds: 3
+## Install
 
-Gate xét theo "đã nộp báo cáo hợp lệ", **không** theo allowlist (mod lạ chỉ báo staff). ContainerGuard không
-tiết lộ rương thật cho người chơi đang bị hạn chế.
+1. Install Fabric Loader for Minecraft 1.21.4 and Fabric API 0.119.4+1.21.4.
+2. Put `LegendaryMod-4.0.0.jar` in the Minecraft instance `mods/` folder.
+3. Start the game once so the trust-anchor file is created.
+4. On the Paper server, run `/legendary exportkey` from console.
+5. Copy the complete public line (`keyId:base64`) into:
+   ` .minecraft/config/legendarymod/trust-anchors.txt `
+   (for a launcher instance, use that instance's own `config/` directory).
+6. Restart the Minecraft client and connect to the matching LegendaryPaper v4 server.
 
-## Lệnh (`/legendary`, alias `/lg`, `/laddon`, `/modguard`) - quyền `legendary.addon.admin`
-`reload`, `info <người>` (hiện PENDING/VERIFIED), `allow <modid> <sha256|*>`, `disallow <modid> [sha256|*]`,
-`allowall <người>`, `list [modid]`, `guard-status`, `exportkey`. Lệnh dùng Brigadier (có gợi ý tab).
-Đổi `handshake.key-id` cần **khởi động lại**; `reload` chỉ cảnh báo.
+The trust anchor is a **public key**. Never copy a server `*_private.key` file to a client.
+A missing or invalid trust anchor causes the client to reject the challenge and send no report.
 
-## Quyền
-`legendary.addon.admin`, `legendary.addon.notify` (mặc định OP), `legendary.addon.bypass.handshake`
-(không ai; cho người chơi Bedrock/Geyser), `legendary.addon.bypass.containerguard` (mặc định OP).
+## Build and test
 
-## Giao thức v4 (tóm tắt, bản đầy đủ: `PROTOCOL-CONTRACT.md` trong gói tài liệu SDD)
-Challenge 159 byte ký Ed25519 (+ khóa X25519 tạm), báo cáo chia chunk AES-256-GCM với khóa HKDF-SHA256 và AAD
-ràng buộc phiên bản/keyId/challengeId/chỉ số. Giới hạn: tối đa 16 chunk, 393.216 byte mã hóa, giải nén <= 2 MiB
-và tỷ lệ 20:1, zlib không được thừa byte, <= 4096 mục, challenge tối đa 30 giây tuổi. Chỉ hủy bộ đếm giờ kick
-SAU KHI báo cáo giải mã + giải nén + phân tích thành công. Gói sai phiên bản được báo `VERSION_MISMATCH`.
+Requirements: JDK 21 and Gradle 8.12.
 
-## Cấu hình
-`config.yml` có `config-version: 2`. Khi nâng cấp từ bản cũ, plugin sao lưu `config.yml.bak-v<N>`, bổ sung khóa
-còn thiếu (kèm chú thích) và thay thông điệp kick mặc định cũ nhắc "Fabric 1.20.4". Ghi file lỗi thì không làm
-plugin dừng.
+    gradle --no-daemon clean test build
 
-## Giới hạn cần biết
-- Client không được xác thực bằng mật mã: một chương trình tự viết vẫn nộp được báo cáo "sạch" đúng định dạng.
-  Đây là giới hạn bản chất. Gate chỉ buộc **có** một báo cáo hợp lệ, không chứng minh client trung thực.
-- Gate hủy sự kiện ở mức `HIGHEST`; plugin khác chạy sau (`MONITOR` không hủy được) hoặc bật lại sự kiện đã hủy
-  bằng `ignoreCancelled=false` ở mức cao hơn có thể vô hiệu hóa nó. Gate không chặn lệnh và chat.
-- OP / người có quyền bypass nhìn thấy rương thật (ContainerGuard cũng bypass cho `...bypass.containerguard`).
-- **Folia chưa được bật** (`folia-supported` không có trong `paper-plugin.yml`); ContainerGuard chưa viết lại
-  theo region. Làm ở đợt sau theo yêu cầu.
-- Quyền file khóa private (`600`) chỉ áp dụng trên hệ POSIX; trên Windows hãy tự giới hạn quyền thư mục `keys/`.
+The resulting mod JAR is:
 
-## Chưa kiểm chứng (cần build thật để xác nhận)
-Phần logic thuần JDK đã được test (35 kiểm tra). Các lớp dùng API Paper chưa được biên dịch trong môi trường
-soạn thảo: `LifecycleEvents.COMMANDS` + `registrar().register(node, description, aliases)`,
-`Player#getScheduler().run`, `Bukkit.getAsyncScheduler().runNow`, `getComponentLogger`, API chú thích của
-`YamlConfiguration` (`setComments`/`getComments`/`setInlineComments`), `JavaPlugin#getTextResource`, và dải phiên
-bản `paper-api`. Nếu `mvn -B clean verify` báo lỗi, dán log để sửa.
+    build/libs/LegendaryMod-4.0.0.jar
+
+GitHub Actions runs the same Gradle build and protocol tests on pushes and pull requests.
+
+## Protocol v4
+
+The mod and plugin use the same protocol contract and test vector:
+- Server challenge: 159 bytes, signed with Ed25519.
+- Ephemeral X25519 key agreement and HKDF-SHA256 derive the session key.
+- AES-256-GCM encrypts the report, split into chunks for the Paper plugin messaging channels
+  `legendary:challenge` and `legendary:report`.
+- Both sides use the shared protocol vector at `src/test/resources/protocol-vectors-v4.json`.
+
+See [PROTOCOL-CONTRACT-v4.md](PROTOCOL-CONTRACT-v4.md).
+
+## What is reported
+
+The client reports mod IDs and versions returned by Fabric Loader. It includes a SHA-256 digest
+when the mod has one unambiguous regular JAR origin. Development folders, nested origins and
+ambiguous multi-path origins are reported without a hash. The report does not contain JAR file
+contents.
+
+The scan and cryptographic work run on a background worker so the render/network callback is not
+blocked by hashing mod files.
+
+## Important security limitations
+
+- The signed challenge proves the server owns the matching private key; it does not prove the
+  client is unmodified or honest.
+- A custom client can construct a syntactically valid report. Server-side allowlisting is a signal,
+  not cryptographic client attestation.
+- LegendaryPaper's Verification Gate and AntiESP checks are enforced on the server. Installing this
+  client mod does not itself hide entities, filter chunk data, or replace server-side Anti-Xray.
+- The server receives installed mod IDs, versions and available JAR hashes. Do not connect to a
+  server unless you accept sending this inventory.
+
+## Development notes
+
+The wire protocol is shared behavior. Any protocol edit must update:
+1. `ProtocolV4.java` in this repository.
+2. `HandshakeCodec.java` in LegendaryPaper.
+3. Both protocol test suites and the shared vector.
+4. `PROTOCOL-CONTRACT-v4.md` and both changelogs.
