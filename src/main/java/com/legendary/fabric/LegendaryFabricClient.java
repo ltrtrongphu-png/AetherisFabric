@@ -33,9 +33,14 @@ public final class LegendaryFabricClient implements ClientModInitializer {
     private static final long MIN_CHALLENGE_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(1);
 
     private volatile TrustAnchors anchors;
+    private volatile String modVersion = "unknown";
 
     @Override
     public void onInitializeClient() {
+        modVersion = FabricLoader.getInstance().getModContainer("legendarymod")
+            .map(container -> container.getMetadata().getVersion().getFriendlyString())
+            .orElse("unknown");
+
         Path trustAnchorPath = FabricLoader.getInstance().getConfigDir()
             .resolve("legendary-trustanchor.txt");
 
@@ -100,7 +105,7 @@ public final class LegendaryFabricClient implements ClientModInitializer {
 
             // Refresh on every server challenge so heartbeat reports do not use stale inventory.
             List<ProtocolV4.ModEntry> mods = ModScanner.scan();
-            List<byte[]> packets = ProtocolV4.answer(challenge, trust, mods);
+            List<byte[]> packets = ProtocolV4.answer(challenge, trust, modVersion, mods);
 
             client.execute(() -> {
                 // Do not disclose a previous server's inventory to a newly connected server.
