@@ -32,7 +32,7 @@ compatibility is version-specific and must be built and tested separately.
 3. Start the game once so the trust-anchor file is created.
 4. On the Paper server, run `/legendary exportkey` from console.
 5. Copy the complete public line (`keyId:base64`) into:
-   ` .minecraft/config/legendarymod/trust-anchors.txt `
+   `.minecraft/config/legendarymod/trust-anchors.txt`
    (for a launcher instance, use that instance's own `config/` directory).
 6. Restart the Minecraft client and connect to the matching LegendaryPaper v4 server.
 
