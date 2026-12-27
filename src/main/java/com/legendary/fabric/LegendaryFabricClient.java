@@ -24,10 +24,15 @@ public final class LegendaryFabricClient implements ClientModInitializer {
     });
 
     /*
-     * A signed but hostile/misconfigured server must not be able to enqueue an
-     * unlimited number of expensive scans and cryptographic handshakes.
+     * Keep only the newest pending challenge. This bounds memory/work while
+     * ensuring a server switch during an in-flight scan does not lose the
+     * new server's only join challenge.
      */
-    private static final AtomicBoolean CHALLENGE_IN_FLIGHT = new AtomicBoolean();
+    private record PendingChallenge(Minecraft client, Object connection, byte[] bytes) {
+    }
+
+    private static final AtomicReference<PendingChallenge> PENDING_CHALLENGE = new AtomicReference<>();
+    private static final AtomicBoolean WORKER_RUNNING = new AtomicBoolean();
     private static final AtomicLong LAST_CHALLENGE_NANOS = new AtomicLong();
     private static final AtomicReference<Object> LAST_CHALLENGE_CONNECTION = new AtomicReference<>();
     private static final long MIN_CHALLENGE_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(1);
@@ -60,38 +65,53 @@ public final class LegendaryFabricClient implements ClientModInitializer {
                 return;
             }
 
-            byte[] challenge = payload.bytes();
+            long now = System.nanoTime();
             Object previousConnection = LAST_CHALLENGE_CONNECTION.getAndSet(expectedConnection);
             if (previousConnection != expectedConnection) {
                 LAST_CHALLENGE_NANOS.set(0L);
             }
-            if (!CHALLENGE_IN_FLIGHT.compareAndSet(false, true)) {
-                return;
-            }
 
-            long now = System.nanoTime();
             long previous = LAST_CHALLENGE_NANOS.get();
             if (previous != 0L && now - previous < MIN_CHALLENGE_INTERVAL_NANOS) {
-                CHALLENGE_IN_FLIGHT.set(false);
                 return;
             }
             LAST_CHALLENGE_NANOS.set(now);
 
-            try {
-                WORKER.execute(() -> {
-                    try {
-                        process(client, expectedConnection, challenge);
-                    } finally {
-                        CHALLENGE_IN_FLIGHT.set(false);
-                    }
-                });
-            } catch (RejectedExecutionException exception) {
-                CHALLENGE_IN_FLIGHT.set(false);
-                System.err.println("[LegendaryFabric] Protocol worker unavailable: " + exception.getMessage());
-            }
+            // Coalesce duplicates and server switches into one bounded pending slot.
+            PENDING_CHALLENGE.set(new PendingChallenge(client, expectedConnection, payload.bytes()));
+            scheduleWorker();
         });
 
         System.out.println("[LegendaryFabric] Client initialized; protocol v4; MC 1.21.4-1.21.11.");
+    }
+
+    private void scheduleWorker() {
+        if (!WORKER_RUNNING.compareAndSet(false, true)) {
+            return;
+        }
+
+        try {
+            WORKER.execute(this::drainPendingChallenges);
+        } catch (RejectedExecutionException exception) {
+            WORKER_RUNNING.set(false);
+            PENDING_CHALLENGE.set(null);
+            System.err.println("[LegendaryFabric] Protocol worker unavailable: " + exception.getMessage());
+        }
+    }
+
+    private void drainPendingChallenges() {
+        try {
+            PendingChallenge pending;
+            while ((pending = PENDING_CHALLENGE.getAndSet(null)) != null) {
+                process(pending.client(), pending.connection(), pending.bytes());
+            }
+        } finally {
+            WORKER_RUNNING.set(false);
+            // Close the race where a challenge arrives just as the worker drains its slot.
+            if (PENDING_CHALLENGE.get() != null) {
+                scheduleWorker();
+            }
+        }
     }
 
     private void process(Minecraft client, Object expectedConnection, byte[] challenge) {
