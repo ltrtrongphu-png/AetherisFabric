@@ -36,7 +36,7 @@ gradle -Pminecraft_version=1.21.4 -Pfabric_api_version=0.119.4+1.21.4 -Ploader_v
 gradle -Pminecraft_version=1.21.11 -Pfabric_api_version=0.141.1+1.21.11 -Ploader_version=0.18.1 clean test build
 ```
 
-GitHub Actions builds both endpoints and runs protocol tests.
+GitHub Actions builds both endpoints and runs protocol tests. The tests use the shared LegendaryPaper golden vector copied into `src/test/resources/protocol-vectors-v4.json`.
 
 ## v4 wire contract
 
@@ -44,9 +44,9 @@ GitHub Actions builds both endpoints and runs protocol tests.
 - Response header: 98 bytes; protocol, keyId, challengeId, client X25519 key, client nonce, chunk index/total and 12-byte IV.
 - AAD: `version || keyId || challengeId || index || total` (22 bytes).
 - Session key: X25519 + HKDF-SHA256; salt `serverNonce || clientNonce`; info `LegendaryMod-v4-Session\\0 || challengeId || keyId`.
-- AES-256-GCM; zlib; at most 16 chunks and 24,576 bytes per packet.
+- AES-256-GCM; zlib; at most 16 chunks and 24,576 bytes per packet. Decompressed reports are capped at 2 MiB and 20:1 compression ratio, matching LegendaryPaper.
 
-The authoritative vectors are in LegendaryPaper `src/test/resources/protocol-vectors-v4.json`. Any wire change must be made and tested in both repositories.
+The authoritative vectors are in LegendaryPaper `src/test/resources/protocol-vectors-v4.json`; the same file is mirrored in this repository. Fabric's golden-vector test verifies the signed challenge, exact report bytes, zlib stream and every encrypted response chunk against the Paper vector. Any wire change must be made and tested in both repositories.
 
 ## Security note
 
