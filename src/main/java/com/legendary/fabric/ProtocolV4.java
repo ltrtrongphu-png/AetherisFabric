@@ -60,13 +60,15 @@ final class ProtocolV4 {
         }
     }
 
-    static List<byte[]> answer(byte[] wire, TrustAnchors anchors, List<ModEntry> mods) throws Exception {
+    static List<byte[]> answer(
+        byte[] wire, TrustAnchors anchors, String selfVersion, List<ModEntry> mods
+    ) throws Exception {
         Challenge challenge = verifyChallenge(wire, anchors);
         if ((challenge.flags() & 1) == 0) {
             throw new IOException("Server did not request mod inventory");
         }
 
-        byte[] plaintext = serialize("4.0.0", mods);
+        byte[] plaintext = serialize(selfVersion, mods);
         if (plaintext.length > MAX_DECOMPRESSED_BYTES) {
             throw new IOException("Report exceeds server decompression limit");
         }
