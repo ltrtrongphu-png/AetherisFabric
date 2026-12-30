@@ -35,6 +35,22 @@ public final class AetherisCommands {
 
     private static void registerRoot(CommandDispatcher<CommandSourceStack> dispatcher,
                                      String rootName, AetherisFabricMod mod) {
+        var staff = Commands.literal("staff")
+                .then(Commands.literal("add")
+                        .then(Commands.argument("player", StringArgumentType.word())
+                                .executes(context -> setStaff(context, mod, true))))
+                .then(Commands.literal("remove")
+                        .then(Commands.argument("player", StringArgumentType.word())
+                                .executes(context -> setStaff(context, mod, false))));
+
+        var bypass = Commands.literal("bypass")
+                .then(Commands.literal("add")
+                        .then(Commands.argument("player", StringArgumentType.word())
+                                .executes(context -> setBypass(context, mod, true))))
+                .then(Commands.literal("remove")
+                        .then(Commands.argument("player", StringArgumentType.word())
+                                .executes(context -> setBypass(context, mod, false))));
+
         dispatcher.register(Commands.literal(rootName)
                 .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
                 .executes(context -> {
@@ -45,10 +61,11 @@ public final class AetherisCommands {
                     try {
                         mod.reload();
                         reply(context, "Aetheris config and allowlist reloaded.");
+                        return 1;
                     } catch (IOException ex) {
                         reply(context, "Reload failed: " + ex.getMessage());
+                        return 0;
                     }
-                    return 1;
                 }))
                 .then(Commands.literal("exportkey").executes(context -> {
                     reply(context, "Trust anchor (public key only): " + mod.identity().trustAnchorLine());
@@ -82,20 +99,8 @@ public final class AetherisCommands {
                 .then(Commands.literal("allowall")
                         .then(Commands.argument("player", StringArgumentType.word())
                                 .executes(context -> allowAll(context, mod))))
-                .then(Commands.literal("staff")
-                        .then(Commands.literal("add")
-                                .then(Commands.argument("player", StringArgumentType.word())
-                                        .executes(context -> setStaff(context, mod, true))))
-                        .then(Commands.literal("remove")
-                                .then(Commands.argument("player", StringArgumentType.word())
-                                        .executes(context -> setStaff(context, mod, false)))))
-                .then(Commands.literal("bypass")
-                        .then(Commands.literal("add")
-                                .then(Commands.argument("player", StringArgumentType.word())
-                                        .executes(context -> setBypass(context, mod, true))))
-                        .then(Commands.literal("remove")
-                                .then(Commands.argument("player", StringArgumentType.word())
-                                        .executes(context -> setBypass(context, mod, false)))));
+                .then(staff)
+                .then(bypass));
     }
 
     private static int info(CommandContext<CommandSourceStack> context, AetherisFabricMod mod) {
