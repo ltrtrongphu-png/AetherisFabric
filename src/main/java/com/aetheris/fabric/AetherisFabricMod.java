@@ -471,6 +471,14 @@ public final class AetherisFabricMod implements ModInitializer {
         return active == null || active.isRestricted(player.getUUID());
     }
 
+    private void notifyPending(ServerPlayer player) {
+        long cooldown = config.messageCooldownSeconds() * 1_000L;
+        if (messageCooldown.tryAcquire(player.getUUID(), System.currentTimeMillis(), cooldown)) {
+            player.sendSystemMessage(Component.literal(
+                    "Aetheris: Bạn chưa hoàn tất xác minh client nên thao tác này đang bị khóa."));
+        }
+    }
+
     public boolean addAllowlist(String modId, String hash) throws IOException {
         return allowlist.allow(modId, hash);
     }

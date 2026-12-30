@@ -5,8 +5,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-import java.util.Arrays;
-
 /**
  * Transport envelopes for the legacy v4 channels. The payload body is the original v4 byte sequence:
  * no additional length prefix or envelope header is written into the body.
