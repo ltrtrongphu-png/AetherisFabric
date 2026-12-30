@@ -30,14 +30,54 @@ jobs:
       - name: Start dedicated Fabric server
         shell: bash
         run: |
-          set +e
-          timeout --signal=TERM --kill-after=10s 120s ./gradlew --no-daemon runServer --console=plain > server-smoke.log 2>&1
-          result=$?
-          set -e
-          cat server-smoke.log
-          grep -Fq 'Aetheris Fabric server mod enabled' server-smoke.log || { echo 'Aetheris entrypoint was not initialized.' >&2; exit 1; }
-          grep -Fq 'Done (' server-smoke.log || { echo 'Dedicated server did not become ready.' >&2; exit 1; }
-          if [[ $result -ne 124 && $result -ne 143 && $result -ne 0 ]]; then exit "$result"; fi
+          set -euo pipefail
+          LOG="$GITHUB_WORKSPACE/server-smoke.log"
+          FIFO="$RUNNER_TEMP/aetheris-fabric-console.fifo"
+          mkdir -p run
+          mkfifo "$FIFO"
+          exec 9<> "$FIFO"
+          ./gradlew --no-daemon runServer --console=plain < "$FIFO" > "$LOG" 2>&1 &
+          SERVER_PID=$!
+
+          cleanup() {
+            if kill -0 "$SERVER_PID" 2>/dev/null; then
+              printf 'stop\n' >&9 || true
+              for _ in $(seq 1 15); do
+                if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
+                sleep 1
+              done
+              kill "$SERVER_PID" 2>/dev/null || true
+              wait "$SERVER_PID" 2>/dev/null || true
+            fi
+            exec 9>&-
+          }
+          trap cleanup EXIT
+
+          wait_for_log() {
+            local marker="$1"
+            local attempts="$2"
+            for _ in $(seq 1 "$attempts"); do
+              if grep -Fq "$marker" "$LOG"; then return 0; fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+                cat "$LOG"
+                echo "Dedicated server exited before marker: $marker" >&2
+                return 1
+              fi
+              sleep 1
+            done
+            cat "$LOG"
+            echo "Timed out waiting for marker: $marker" >&2
+            return 1
+          }
+
+          wait_for_log 'Aetheris Fabric server mod enabled' 180
+          wait_for_log 'Done (' 180
+          echo 'RUNTIME_MARKER: Aetheris entrypoint and dedicated server ready'
+          printf 'stop\n' >&9
+          wait "$SERVER_PID"
+          trap - EXIT
+          exec 9>&-
+          echo 'Fabric dedicated server startup smoke passed.'
       - name: Upload server smoke log
         if: always()
         uses: actions/upload-artifact@v4
