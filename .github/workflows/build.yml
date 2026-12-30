@@ -11,53 +11,26 @@ permissions:
   contents: read
 
 jobs:
-  build-and-runtime:
-    name: Java 21 / Minecraft 1.21.4–1.21.11 (single JAR)
+  build:
+    name: Java 25 / Minecraft 26.3
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
-      - name: Set up Java 21
+      - name: Set up Java 25
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
-
-      - name: Build, remap and test shared protocol
+          java-version: '25'
+      - name: Build and test protocol vectors
         run: ./gradlew --no-daemon clean build
-
-      - name: Verify production artifact
+      - name: Prepare dedicated server EULA and properties
         shell: bash
         run: |
-          set -euo pipefail
-          test -s build/libs/AetherisFabric-1.0.0.jar
-          jar tf build/libs/AetherisFabric-1.0.0.jar | grep -Fq fabric.mod.json
-          unzip -p build/libs/AetherisFabric-1.0.0.jar fabric.mod.json
-
-      - name: Smoke-test the same JAR on Minecraft 1.21.4 and 1.21.11
-        shell: bash
-        run: |
-          set -euo pipefail
-          JAR="$GITHUB_WORKSPACE/build/libs/AetherisFabric-1.0.0.jar"
-
-          smoke_server() {
-            local mc="$1"
-            local api="$2"
-            local suffix="${mc//./}"
-            local dir="$GITHUB_WORKSPACE/smoke-$suffix"
-            local log="$GITHUB_WORKSPACE/server-$mc.log"
-            local fifo="$RUNNER_TEMP/aetheris-console-$suffix.fifo"
-            local api_path="${api//+/%2B}"
-
-            mkdir -p "$dir/mods"
-            cp "$JAR" "$dir/mods/AetherisFabric-1.0.0.jar"
-            curl --fail --silent --show-error --location "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$api_path/fabric-api-$api.jar" --output "$dir/mods/fabric-api-$api.jar"
-            curl --fail --silent --show-error --location "https://meta.fabricmc.net/v2/versions/loader/$mc/0.18.1/2.0.1/server/jar" --output "$dir/fabric-server.jar"
-
-            printf "eula=true\n" > "$dir/eula.txt"
-            cat > "$dir/server.properties" <<EOF
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
           server-ip=127.0.0.1
           server-port=25565
           online-mode=false
@@ -65,63 +38,62 @@ jobs:
           view-distance=4
           simulation-distance=4
           EOF
+      - name: Start dedicated Fabric server
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG="$GITHUB_WORKSPACE/server-smoke.log"
+          FIFO="$RUNNER_TEMP/aetheris-fabric-console.fifo"
+          mkdir -p run
+          mkfifo "$FIFO"
+          exec 9<> "$FIFO"
+          ./gradlew --no-daemon runServer --console=plain < "$FIFO" > "$LOG" 2>&1 &
+          SERVER_PID=$!
 
-            mkfifo "$fifo"
-            (
-              cd "$dir"
-              exec 9<> "$fifo"
-              java -Xms512M -Xmx2G -jar fabric-server.jar nogui < "$fifo" > "$log" 2>&1 &
-              pid=$!
+          cleanup() {
+            if kill -0 "$SERVER_PID" 2>/dev/null; then
+              printf 'stop\n' >&9 || true
+              for _ in $(seq 1 15); do
+                if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
+                sleep 1
+              done
+              kill "$SERVER_PID" 2>/dev/null || true
+              wait "$SERVER_PID" 2>/dev/null || true
+            fi
+            exec 9>&-
+          }
+          trap cleanup EXIT
 
-              cleanup() {
-                if kill -0 "$pid" 2>/dev/null; then
-                  printf "stop\n" >&9 || true
-                  for _ in $(seq 1 20); do
-                    if ! kill -0 "$pid" 2>/dev/null; then break; fi
-                    sleep 1
-                  done
-                  kill "$pid" 2>/dev/null || true
-                  wait "$pid" 2>/dev/null || true
-                fi
-                exec 9>&-
-              }
-              trap cleanup EXIT
-
-              wait_for_log() {
-                local marker="$1"
-                for _ in $(seq 1 240); do
-                  if grep -Fq "$marker" "$log"; then return 0; fi
-                  if ! kill -0 "$pid" 2>/dev/null; then
-                    cat "$log"
-                    echo "Server $mc exited before marker: $marker" >&2
-                    return 1
-                  fi
-                  sleep 1
-                done
-                cat "$log"
-                echo "Timed out waiting for $marker on $mc" >&2
+          wait_for_log() {
+            local marker="$1"
+            local attempts="$2"
+            for _ in $(seq 1 "$attempts"); do
+              if grep -Fq "$marker" "$LOG"; then return 0; fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+                cat "$LOG"
+                echo "Dedicated server exited before marker: $marker" >&2
                 return 1
-              }
-
-              wait_for_log "Aetheris Fabric server mod enabled"
-              wait_for_log "Done ("
-              echo "RUNTIME_MARKER: Aetheris ready on Minecraft $mc using shared JAR"
-              printf "stop\n" >&9
-              wait "$pid"
-              trap - EXIT
-              exec 9>&-
-            )
-            rm -f "$fifo"
+              fi
+              sleep 1
+            done
+            cat "$LOG"
+            echo "Timed out waiting for marker: $marker" >&2
+            return 1
           }
 
-          smoke_server "1.21.4" "0.119.4+1.21.4"
-          smoke_server "1.21.11" "0.141.7+1.21.11"
-
-      - name: Upload runtime smoke logs
+          wait_for_log 'Aetheris Fabric server mod enabled' 180
+          wait_for_log 'Done (' 180
+          echo 'RUNTIME_MARKER: Aetheris entrypoint and dedicated server ready'
+          printf 'stop\n' >&9
+          wait "$SERVER_PID"
+          trap - EXIT
+          exec 9>&-
+          echo 'Fabric dedicated server startup smoke passed.'
+      - name: Upload server smoke log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: AetherisFabric-1.21.4-to-1.21.11-runtime-smoke
-          path: server-1.21.*.log
+          name: AetherisFabric-server-smoke
+          path: server-smoke.log
           if-no-files-found: warn
           retention-days: 14

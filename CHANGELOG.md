@@ -1,10 +1,16 @@
 # Changelog — AetherisFabric
 
-## Unreleased — Minecraft 1.21.4–1.21.11
-- Re-targeted the Fabric server mod from Minecraft 26.3 to the requested obfuscated Minecraft range 1.21.4–1.21.11.
-- Switched to Fabric Loom remap with Mojang mappings and Java 21 bytecode.
-- Kept one production-remapped JAR and configured metadata dependency predicates for the full supported range.
-- Aligned server dependencies to Fabric Loader 0.18.1+, Fabric API 0.141.7+1.21.11 at build time; 1.21.4 runtime smoke uses Fabric API 0.119.4+1.21.4.
-- Updated CI to build once and install the same remapped JAR into dedicated servers on both Minecraft 1.21.4 and 1.21.11.
-- Preserved v4 packet IDs, payload bytes, trust-anchor format, key IDs and shared protocol test vectors.
-- AntiESP, ContainerGuard and ground-item pickup blocking remain explicitly out of scope.
+## Unreleased — chuyển đổi Fabric server-side
+
+- Replaced the Paper/Bukkit Maven clone with a native Fabric Loom Gradle project for Minecraft 26.3 / Java 25.
+- Added server-only metadata, Gradle 9.6.0 bootstrap and Fabric dedicated-server run configuration.
+- Ported the JDK-only v4 codec, report assembler, Ed25519 key store, verification registry and original protocol vector tests.
+- Fabric v4 payload channels remain `legendary:challenge` and `legendary:report`; custom-payload body is the raw legacy v4 byte sequence.
+- Added properties config, atomic allowlist persistence, UUID staff/bypass management, dynamic bypass reconciliation, admin commands and initial/heartbeat verification lifecycle.
+- Verification Gate uses Fabric block/entity/item callbacks and narrow Mixin hooks for inventory open/click/drag/button, creative inventory slot, drop/drop-all and offhand swap. It does not globally block chat or commands.
+- `/aetheris` is primary, with `/legendary`, `/lg`, `/laddon`, and `/modguard` aliases.
+- OP command permission does not imply Gate bypass; bypass is explicit UUID configuration. Staff messages are sent to configured staff UUIDs.
+- World-item pickup is not blocked by this phase. Bucket/mount paths need in-game validation with other mods.
+- AntiESP and ContainerGuard remain deferred; see README for API gaps and risks.
+- JUnit Platform launcher is explicitly included for Gradle 9.6 test execution.
+- Dedicated-server smoke result for the latest commit is pending. No production-server test is claimed.

@@ -3,7 +3,7 @@ package com.aetheris.fabric;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Transport envelopes for the legacy v4 channels. The payload body is the original v4 byte sequence:
@@ -14,7 +14,7 @@ public final class ProtocolPayloads {
 
     public record Challenge(byte[] bytes) implements CustomPacketPayload {
         public static final Type<Challenge> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath("legendary", "challenge"));
+                new Type<>(Identifier.fromNamespaceAndPath("legendary", "challenge"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Challenge> CODEC =
                 StreamCodec.of(ProtocolPayloads::writeChallenge, ProtocolPayloads::readChallenge);
 

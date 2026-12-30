@@ -8,6 +8,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 
 import java.io.IOException;
 import java.util.List;
@@ -50,7 +51,7 @@ public final class AetherisCommands {
                                 .executes(context -> setBypass(context, mod, false))));
 
         dispatcher.register(Commands.literal(rootName)
-                .requires(source -> source.hasPermission(2))
+                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
                 .executes(context -> {
                     reply(context, "Aetheris commands: reload, info <player>, allow, disallow, allowall, list, exportkey, staff, bypass");
                     return 1;

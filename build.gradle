@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom-remap' version '1.14.10'
+    id 'net.fabricmc.fabric-loom' version '1.17.21'
 }
 group = project.maven_group
 version = project.mod_version
@@ -12,9 +12,8 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -31,12 +30,12 @@ sourceSets {
 }
 
 java {
-    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
     withSourcesJar()
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
+    options.release = 25
     options.encoding = 'UTF-8'
 }
 tasks.withType(Test).configureEach {
@@ -53,18 +52,10 @@ loom {
     runs {
         server {
             server()
-            name 'Aetheris dedicated server development run'
+            name 'Aetheris dedicated server smoke'
             runDir 'run'
         }
     }
 }
 
-jar {
-    archiveBaseName = 'AetherisFabric'
-    archiveClassifier = 'dev'
-}
-
-tasks.named('remapJar') {
-    archiveBaseName = 'AetherisFabric'
-    archiveClassifier = ''
-}
+jar { archiveBaseName = 'AetherisFabric' }
