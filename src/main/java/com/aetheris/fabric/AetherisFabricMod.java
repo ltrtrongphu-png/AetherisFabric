@@ -143,7 +143,7 @@ public final class AetherisFabricMod implements ModInitializer {
     }
 
     private static InteractionResult gateResult(Player player) {
-        if (player.level().isClientSide() || !(player instanceof ServerPlayer serverPlayer)) {
+        if (player.level().isClientSide || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.PASS;
         }
         return blockIfPending(serverPlayer) ? InteractionResult.FAIL : InteractionResult.PASS;
