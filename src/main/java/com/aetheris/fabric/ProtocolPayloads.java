@@ -3,7 +3,7 @@ package com.aetheris.fabric;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Arrays;
 
@@ -16,7 +16,7 @@ public final class ProtocolPayloads {
 
     public record Challenge(byte[] bytes) implements CustomPacketPayload {
         public static final Type<Challenge> TYPE =
-                new Type<>(Identifier.fromNamespaceAndPath("legendary", "challenge"));
+                new Type<>(ResourceLocation.fromNamespaceAndPath("legendary", "challenge"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Challenge> CODEC =
                 StreamCodec.of(ProtocolPayloads::writeChallenge, ProtocolPayloads::readChallenge);
 
@@ -30,7 +30,7 @@ public final class ProtocolPayloads {
 
     public record Report(byte[] bytes) implements CustomPacketPayload {
         public static final Type<Report> TYPE =
-                new Type<>(Identifier.fromNamespaceAndPath("legendary", "report"));
+                new Type<>(ResourceLocation.fromNamespaceAndPath("legendary", "report"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Report> CODEC =
                 StreamCodec.of(ProtocolPayloads::writeReport, ProtocolPayloads::readReport);
 
