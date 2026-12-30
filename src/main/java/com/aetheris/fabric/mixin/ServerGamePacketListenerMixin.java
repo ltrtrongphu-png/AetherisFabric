@@ -1,9 +1,8 @@
 package com.aetheris.fabric.mixin;
 
-import com.aetheris.fabric.AetherisRuntime;
-import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import com.aetheris.fabric.AetherisFabricMod;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
-import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.spongepowered.asm.mixin.Final;
@@ -14,36 +13,24 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Fabric API has no cancellable server-side equivalent of Paper InventoryClickEvent/InventoryDragEvent.
- * These packet handlers are therefore the narrow Mixin boundary for pending players' inventory actions.
+ * Packet hooks are intentionally limited to actions without a cancellable Fabric callback:
+ * inventory clicks/drags and player action packets (drop/swap). World interactions are handled
+ * through Fabric's public callbacks in AetherisFabricMod.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerGamePacketListenerMixin {
     @Shadow @Final public ServerPlayer player;
 
     @Inject(method = "handleContainerClick", at = @At("HEAD"), cancellable = true)
-    private void aetheris$blockContainerClick(ServerboundContainerClickPacket packet, CallbackInfo ci) {
-        AetherisRuntime runtime = AetherisRuntime.current();
-        if (runtime != null && runtime.gate().isRestricted(player)) {
-            runtime.gate().notifyPending(player);
+    private void aetheris$gateInventoryClick(ServerboundContainerClickPacket packet, CallbackInfo ci) {
+        if (AetherisFabricMod.blockIfPending(player)) {
             ci.cancel();
         }
     }
 
-    @Inject(method = "handleContainerButtonClick", at = @At("HEAD"), cancellable = true)
-    private void aetheris$blockContainerButton(ServerboundContainerButtonClickPacket packet, CallbackInfo ci) {
-        AetherisRuntime runtime = AetherisRuntime.current();
-        if (runtime != null && runtime.gate().isRestricted(player)) {
-            runtime.gate().notifyPending(player);
-            ci.cancel();
-        }
-    }
-
-    @Inject(method = "handleSetCreativeModeSlot", at = @At("HEAD"), cancellable = true)
-    private void aetheris$blockCreativeSlot(ServerboundSetCreativeModeSlotPacket packet, CallbackInfo ci) {
-        AetherisRuntime runtime = AetherisRuntime.current();
-        if (runtime != null && runtime.gate().isRestricted(player)) {
-            runtime.gate().notifyPending(player);
+    @Inject(method = "handlePlayerAction", at = @At("HEAD"), cancellable = true)
+    private void aetheris$gatePlayerAction(ServerboundPlayerActionPacket packet, CallbackInfo ci) {
+        if (AetherisFabricMod.blockIfPending(player)) {
             ci.cancel();
         }
     }
