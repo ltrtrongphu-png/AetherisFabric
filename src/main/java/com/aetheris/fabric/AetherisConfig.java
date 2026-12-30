@@ -100,13 +100,32 @@ public final class AetherisConfig {
     private String get(String key) { return values.getProperty(key); }
     public int keyId() { return boundedInt("handshake.key-id", 1, 0, 255); }
     public int timeoutSeconds() { return boundedInt("handshake.timeout-seconds", 15, 1, 300); }
-    public int heartbeatMinutes() { return boundedInt("handshake.heartbeat-minutes", 10, 1, 1440); }
+    /** 0 disables periodic heartbeat verification. */
+    public int heartbeatMinutes() { return boundedInt("handshake.heartbeat-minutes", 10, 0, 1440); }
     public boolean kickIfMissingClient() { return Boolean.parseBoolean(get("handshake.kick-if-missing-client")); }
     public boolean gateEnabled() { return Boolean.parseBoolean(get("verification-gate.enabled")); }
     public boolean revertOnHeartbeatFailure() { return Boolean.parseBoolean(get("verification-gate.revert-on-heartbeat-failure")); }
     public int messageCooldownSeconds() { return boundedInt("verification-gate.message-cooldown-seconds", 3, 0, 60); }
     public Set<UUID> staffUuids() { return readUuids("staff.uuids"); }
     public Set<UUID> bypassUuids() { return readUuids("bypass.uuids"); }
+    public boolean isStaff(UUID id) { return staffUuids().contains(id); }
+    public boolean isBypassed(UUID id) { return bypassUuids().contains(id); }
+    public Path directory() { return directory; }
+
+    public synchronized void setStaff(UUID id, boolean enabled) throws IOException {
+        updateUuidSet("staff.uuids", id, enabled);
+    }
+
+    public synchronized void setBypass(UUID id, boolean enabled) throws IOException {
+        updateUuidSet("bypass.uuids", id, enabled);
+    }
+
+    private void updateUuidSet(String key, UUID id, boolean enabled) throws IOException {
+        Set<UUID> current = new java.util.HashSet<>(readUuids(key));
+        if (enabled) current.add(id); else current.remove(id);
+        values.setProperty(key, current.stream().map(UUID::toString).sorted().collect(Collectors.joining(",")));
+        save();
+    }
 
     private int boundedInt(String key, int fallback, int min, int max) {
         try { return Math.max(min, Math.min(max, Integer.parseInt(get(key)))); }
