@@ -1,73 +1,84 @@
 # AetherisFabric — Dedicated Server Mod
 
-Aetheris là mod Fabric chạy phía SERVER cho Minecraft 26.3 / Java 25. Mod xác minh client bằng handshake mật mã v4, lưu khóa server Ed25519, quản lý allowlist, cảnh báo staff và áp dụng Verification Gate.
+AetherisFabric là mod Fabric chỉ chạy phía server, đồng bộ giao thức handshake v4 với AetherisPaper. Một file JAR duy nhất nhắm tới Minecraft 1.21.4–1.21.11 trên Java 21.
 
-AetherisFabric và AetherisPaper dùng chung lõi wire v4. Người chơi có thể dùng cùng một client mod với cả hai nền tảng. Các định danh cũ được giữ nguyên có chủ đích: legendary:challenge, legendary:report, mod ID legendarymod, tên file trust-anchor phía client và domain-separation LegendaryMod-v4-*. Không đổi các chuỗi này nếu chưa nâng cấp đồng thời client.
+## Phạm vi hỗ trợ
+- Minecraft: 1.21.4–1.21.11 (bao gồm cả hai đầu).
+- Java: 21.
+- Fabric Loader: 0.18.1 trở lên.
+- Fabric API: cần cài bản phù hợp với Minecraft đang chạy. CI dùng 0.119.4+1.21.4 và 0.141.7+1.21.11.
+- Fabric Loom remap + Mojang mappings; JAR phát hành được remap sang namespace intermediary để hỗ trợ các phiên bản obfuscated trong phạm vi.
 
-## Nền tảng
-- Minecraft 26.3; Java 25; Fabric Loader 0.20.1; Fabric API 0.170.0+26.3.
-- Fabric Loom 1.17.21; Gradle 9.6.0; plugin ID net.fabricmc.fabric-loom.
-- Minecraft 26.3 không cần mappings/remap.
+CI build JAR một lần từ Minecraft 1.21.11, sau đó cài chính file JAR đó vào dedicated server 1.21.4 và 1.21.11 để smoke-test. Đây là kiểm tra cùng một artifact, không phải build hai JAR khác nhau.
 
 ## Build
-Linux/macOS: ./gradlew clean build
-Windows: gradlew.bat clean build
-JDK 25 phải được cài trước. Wrapper bootstrap tải đúng Gradle 9.6.0 nếu máy chưa cài Gradle.
-JAR đầu ra: build/libs/AetherisFabric-1.0.0.jar. Đặt vào mods/ của dedicated server cùng Fabric Loader và Fabric API. Đây là mod server-side.
+Yêu cầu JDK 21 và wrapper Gradle 9.6.0.
 
-## Cài đặt và khóa server
-Lần khởi động đầu tạo config/aetheris/keys/server_1_private.key, server_1_public.key, config.properties và allowlist.properties. Không chia sẻ private key. Lệnh /aetheris exportkey in Trust Anchor dạng keyId:base64; dán nguyên dòng vào trust-anchor file của client mod rồi build client. Đổi handshake.key-id cần Trust Anchor tương ứng.
+Linux/macOS: ./gradlew --no-daemon clean build
+Windows: gradlew.bat --no-daemon clean build
 
-Cấu hình mặc định:
-- config-version=1
+JAR phát hành: build/libs/AetherisFabric-1.0.0.jar
+
+JAR có hậu tố -dev.jar chỉ dùng trong môi trường phát triển; không cài file đó lên server.
+
+## Cài đặt
+1. Cài Fabric Loader và Fabric API đúng phiên bản Minecraft của server.
+2. Đặt AetherisFabric-1.0.0.jar vào thư mục mods/.
+3. Khởi động server. Aetheris tự tạo config/aetheris/config.properties, config/aetheris/allowlist.properties và cặp khóa Ed25519 trong config/aetheris/keys/.
+4. Chạy /aetheris exportkey; sao chép Trust Anchor công khai vào client mod rồi build client tương ứng. Không chia sẻ private key.
+5. Cho client vào server để handshake v4 hoàn tất.
+
+Paper và Fabric giữ nguyên các dữ liệu wire quan trọng: channel legendary:challenge, legendary:report, mod ID legendarymod, trust-anchor format và domain separation LegendaryMod-v4-*. Mỗi server có cặp khóa riêng nên client cần Trust Anchor tương ứng với từng server.
+
+## Cấu hình mặc định
+Các khóa lưu trong config/aetheris/config.properties:
 - handshake.key-id=1
 - handshake.timeout-seconds=15
-- handshake.heartbeat-minutes=10
+- handshake.heartbeat-minutes=10 (0 để tắt heartbeat)
 - handshake.kick-if-missing-client=false
 - verification-gate.enabled=true
 - verification-gate.revert-on-heartbeat-failure=false
 - verification-gate.message-cooldown-seconds=3
 - staff.uuids= (UUID nhận cảnh báo)
-- bypass.uuids= (UUID bỏ qua Gate)
+- bypass.uuids= (UUID bypass Gate)
 
-Các lệnh quản trị dùng permission mặc định COMMANDS_MODERATOR của Minecraft. **Điều này không tự động bypass Verification Gate**: chỉ UUID trong `bypass.uuids` mới được bỏ qua xác minh. Cảnh báo staff chỉ gửi tới UUID trong `staff.uuids`; có thể quản lý bằng `/aetheris staff add <player>` và `/aetheris staff remove <player>`. UUID bypass dùng `/aetheris bypass add <player>` và `/aetheris bypass remove <player>`.
+Allowlist ban đầu cho phép wildcard với minecraft, fabricloader và fabric-api; không tự động wildcard cho legendarymod hoặc các mod bên thứ ba.
 
 ## Lệnh
-Các lệnh quản trị yêu cầu OP level 2:
+Lệnh yêu cầu quyền quản trị Minecraft (OP level 2):
 - /aetheris
 - /aetheris reload
 - /aetheris info <player>
 - /aetheris allow <modid> <sha256|*>
 - /aetheris disallow <modid> [sha256|*]
 - /aetheris allowall <player>
-- /aetheris list [modid]
+- /aetheris list
 - /aetheris exportkey
-Alias tương thích /legendary được giữ lại.
+- /aetheris staff add|remove <player>
+- /aetheris bypass add|remove <player>
+
+Alias /legendary, /lg, /laddon, /modguard được giữ lại.
 
 ## Verification Gate
-Người chơi mới ở trạng thái PENDING cho tới khi báo cáo handshake v4 được giải mã, giải nén và phân tích thành công. Allowlist chỉ dùng cảnh báo staff; mod chưa allowlist không tự động bị coi là xác minh thất bại.
+Người chơi ở trạng thái PENDING cho tới khi server giải mã, giải nén và phân tích được báo cáo handshake hợp lệ. Allowlist chỉ tạo cảnh báo staff; mod lạ không tự động làm handshake thất bại.
 
-Gate từ chối Fabric callbacks cho tấn công block/entity, dùng block/entity/item và phá block. Mixin tại `ServerGamePacketListenerImpl` chặn inventory open, click/drag, button, creative-slot, drop/drop-all và swap tay phụ. Mixin giới hạn theo đúng action, không chặn nhầm packet phá block, ngừng dùng item hoặc sprint.
+Gate hiện chặn callback tấn công block/entity, dùng block/entity/item và phá block. Mixin có phạm vi hẹp chặn mở inventory, click/drag/button, creative-slot, drop/drop-all và swap tay phụ. Không chặn chat hoặc mọi lệnh server.
 
-Gate không chặn chat hoặc tất cả lệnh server để tránh khóa nhầm lệnh đăng nhập/quản trị. Pickup item rơi trên mặt đất chưa được chặn trong phạm vi này vì chưa có callback cancellable phù hợp đang được sử dụng. Bucket và mount được kiểm soát thông qua callback tương tác item/block/entity, nhưng vẫn cần xác minh trong game với từng mod/plugin. Thông báo Gate có cooldown.
+Giới hạn đã biết: pickup item rơi trên mặt đất chưa được chặn; tương tác bucket/mount cần kiểm thử trong game và với mod/plugin cụ thể. Gate không phải packet firewall và không chứng minh client là trung thực.
 
-## Ánh xạ Paper → Fabric
-| Paper | Fabric 26.3 | Ghi chú |
+## Đồng bộ với AetherisPaper
+| Chức năng | Paper | Fabric |
 |---|---|---|
-| Handshake v4 | Custom Payload Networking | Channel và payload bytes giữ nguyên |
-| ServerKeyStore | Java Ed25519 key store | Định dạng keyId dùng chung |
-| AllowlistManager | AllowlistStore | Properties, snapshot bất biến |
-| StaffNotifier | Configured UUIDs | Không có Bukkit permission manager mặc định; command permission độc lập với bypass |
-| VerificationGateListener | Fabric interaction events | Dùng event khi có |
-| InventoryClick/Drag | Mixin packet handlers | Không có cancellable event tương đương |
-| /legendary | /aetheris + /legendary alias | OP level 2 |
-| Config | config/aetheris/*.properties | Không thêm thư viện cấu hình |
+| Wire protocol | v4 | v4, cùng channel và payload bytes |
+| Khóa server | Ed25519 | Cùng định dạng/key ID |
+| Allowlist | YAML-backed snapshot | Properties-backed immutable snapshot |
+| Cảnh báo staff | Permission + notifier | UUID được cấu hình |
+| Verification Gate | Paper events | Fabric callbacks + packet mixins hẹp |
+| Quản trị | /aetheris + alias | /aetheris + alias |
 
-## Chưa triển khai trong đợt này
-- AntiESP / Entity Occlusion: Fabric không có API tương đương trực tiếp Paper PlayerTrackEntityEvent/hideEntity. Mixin vào tracker có rủi ro tương thích cao; cần thiết kế viewer-specific và benchmark trước khi bật.
-- ContainerGuard: che block entity/container theo viewer cần đồng bộ block update, chunk resend và packet state. Mixin/packet rewrite có rủi ro lộ dữ liệu hoặc client desync; đề xuất tách module riêng và kiểm thử client thật.
+## Chưa triển khai
+- AntiESP / Entity Occlusion tương đương Paper.
+- ContainerGuard / lọc block-entity theo viewer.
+- Chặn pickup item rơi trên mặt đất.
 
-## Giới hạn bảo mật
-Handshake chứng minh client đã gửi báo cáo đúng cấu trúc với khóa phiên v4; nó không chứng minh client trung thực. Client tùy chỉnh vẫn có thể giả lập báo cáo. Allowlist phát hiện mod/hash lạ để staff xem xét, không phải anti-cheat tuyệt đối. Không bảo đảm loại bỏ mọi X-ray, ESP hoặc exploit.
-
-CI chạy `./gradlew clean build`, kiểm tra protocol vectors v4 dùng chung, rồi khởi động dedicated server. Cần thử thêm trong game thật: bucket, mount, pickup item rơi, mở/click/drag inventory, drop/swap, cấp/thu UUID bypass khi đang online và kết nối cùng client với từng server Paper/Fabric. Mỗi server có cặp khóa riêng; client phải tin cậy public Trust Anchor của từng server.
+Không tuyên bố ba chức năng trên được hỗ trợ ở bản Fabric này. Handshake xác nhận client gửi được báo cáo v4 đúng định dạng, không chứng minh client không bị giả lập. CI build và runtime smoke không thay thế thử nghiệm multiplayer, packet capture hoặc kiểm thử tương tác trong game thật.
