@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "aetheris",
+  "version": "${version}",
+  "name": "Aetheris",
+  "description": "Server-side client verification, signed v4 handshake, allowlist, staff alerts and verification gate.",
+  "environment": "server",
+  "entrypoints": {
+    "main": [
+      "com.aetheris.fabric.AetherisFabricMod"
+    ]
+  },
+  "mixins": [
+    "aetheris.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.170.0"
+  }
+}
