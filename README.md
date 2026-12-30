@@ -30,7 +30,7 @@ Cấu hình mặc định:
 - staff.uuids= (UUID nhận cảnh báo)
 - bypass.uuids= (UUID bỏ qua Gate)
 
-OP level 2 có quyền quản trị và bypass. UUID staff/bypass dùng cho server không muốn cấp OP.
+Các lệnh quản trị dùng permission mặc định COMMANDS_MODERATOR của Minecraft. **Điều này không tự động bypass Verification Gate**: chỉ UUID trong `bypass.uuids` mới được bỏ qua xác minh. Cảnh báo staff chỉ gửi tới UUID trong `staff.uuids`; có thể quản lý bằng `/aetheris staff add <player>` và `/aetheris staff remove <player>`. UUID bypass dùng `/aetheris bypass add <player>` và `/aetheris bypass remove <player>`.
 
 ## Lệnh
 Các lệnh quản trị yêu cầu OP level 2:
@@ -47,9 +47,9 @@ Alias tương thích /legendary được giữ lại.
 ## Verification Gate
 Người chơi mới ở trạng thái PENDING cho tới khi báo cáo handshake v4 được giải mã, giải nén và phân tích thành công. Allowlist chỉ dùng cảnh báo staff; mod chưa allowlist không tự động bị coi là xác minh thất bại.
 
-Gate từ chối event Fabric cho tấn công entity, dùng block/entity/item và phá block. Mixin tại ServerGamePacketListenerImpl chặn inventory click/drag/button và creative-slot actions vì Fabric API không có event server-side cancellable tương đương Paper InventoryClickEvent/InventoryDragEvent. Mixin được giới hạn ở các điểm này.
+Gate từ chối Fabric callbacks cho tấn công block/entity, dùng block/entity/item và phá block. Mixin tại `ServerGamePacketListenerImpl` chặn inventory open, click/drag, button, creative-slot, drop/drop-all và swap tay phụ. Mixin giới hạn theo đúng action, không chặn nhầm packet phá block, ngừng dùng item hoặc sprint.
 
-Gate không chặn chat hoặc tất cả lệnh server để tránh khóa nhầm lệnh đăng nhập/quản trị. Mod khác có thể bổ sung đường tương tác riêng, vì vậy cần thử nghiệm tương thích. Thông báo Gate có cooldown.
+Gate không chặn chat hoặc tất cả lệnh server để tránh khóa nhầm lệnh đăng nhập/quản trị. Pickup item rơi trên mặt đất chưa được chặn trong phạm vi này vì chưa có callback cancellable phù hợp đang được sử dụng. Bucket và mount được kiểm soát thông qua callback tương tác item/block/entity, nhưng vẫn cần xác minh trong game với từng mod/plugin. Thông báo Gate có cooldown.
 
 ## Ánh xạ Paper → Fabric
 | Paper | Fabric 26.3 | Ghi chú |
@@ -57,7 +57,7 @@ Gate không chặn chat hoặc tất cả lệnh server để tránh khóa nhầ
 | Handshake v4 | Custom Payload Networking | Channel và payload bytes giữ nguyên |
 | ServerKeyStore | Java Ed25519 key store | Định dạng keyId dùng chung |
 | AllowlistManager | AllowlistStore | Properties, snapshot bất biến |
-| StaffNotifier | OP level 2 + configured UUIDs | Không có Bukkit permission manager mặc định |
+| StaffNotifier | Configured UUIDs | Không có Bukkit permission manager mặc định; command permission độc lập với bypass |
 | VerificationGateListener | Fabric interaction events | Dùng event khi có |
 | InventoryClick/Drag | Mixin packet handlers | Không có cancellable event tương đương |
 | /legendary | /aetheris + /legendary alias | OP level 2 |
@@ -70,4 +70,4 @@ Gate không chặn chat hoặc tất cả lệnh server để tránh khóa nhầ
 ## Giới hạn bảo mật
 Handshake chứng minh client đã gửi báo cáo đúng cấu trúc với khóa phiên v4; nó không chứng minh client trung thực. Client tùy chỉnh vẫn có thể giả lập báo cáo. Allowlist phát hiện mod/hash lạ để staff xem xét, không phải anti-cheat tuyệt đối. Không bảo đảm loại bỏ mọi X-ray, ESP hoặc exploit.
 
-CI chạy ./gradlew clean build, kiểm tra protocol vectors v4 dùng chung, rồi khởi động dedicated server. Các thao tác inventory, bucket, mount, drop/pickup, bypass UUID/OP và cùng client trên Paper cần được thử thêm trong game thật trước production.
+CI chạy `./gradlew clean build`, kiểm tra protocol vectors v4 dùng chung, rồi khởi động dedicated server. Cần thử thêm trong game thật: bucket, mount, pickup item rơi, mở/click/drag inventory, drop/swap, cấp/thu UUID bypass khi đang online và kết nối cùng client với từng server Paper/Fabric. Mỗi server có cặp khóa riêng; client phải tin cậy public Trust Anchor của từng server.
