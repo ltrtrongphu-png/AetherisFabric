@@ -22,6 +22,5 @@ public final class AetherisStaffNotifier {
                 player.sendSystemMessage(line);
             }
         }
-        server.sendSystemMessage(line);
     }
 }

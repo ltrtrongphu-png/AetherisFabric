@@ -19,7 +19,6 @@ public final class AetherisFabricMod implements ModInitializer {
     @Override
     public void onInitialize() {
         ProtocolPayloads.registerTypes();
-        VerificationGate.registerFactory();
         ServerPlayNetworking.registerGlobalReceiver(ProtocolPayloads.Report.TYPE, (payload, context) -> {
             AetherisRuntime current = runtime;
             if (current != null) {
@@ -57,7 +56,7 @@ public final class AetherisFabricMod implements ModInitializer {
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
             AetherisRuntime current = runtime;
-            if (current != null) AetherisCommands.register(dispatcher, current);
+            AetherisCommands.register(dispatcher);
         });
         LOGGER.info("Aetheris Fabric entrypoint loaded.");
     }
