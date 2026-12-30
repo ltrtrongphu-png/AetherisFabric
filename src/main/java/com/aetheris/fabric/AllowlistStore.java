@@ -1,8 +1,6 @@
 package com.aetheris.fabric;
 
 import com.aetheris.core.HandshakeCodec.ModEntry;
-import com.aetheris.core.AllowlistVerdict;
-import com.aetheris.core.AllowlistViolation;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,6 +22,8 @@ import java.util.regex.Pattern;
 
 /** Immutable-snapshot allowlist; unknown mods are reported to staff, never used to fail verification. */
 public final class AllowlistStore {
+    public enum Verdict { UNKNOWN_MOD, HASH_MISMATCH }
+    public record Violation(ModEntry entry, Verdict verdict) { }
     private static final Pattern MOD_ID = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
     private final Path file;
@@ -90,14 +90,14 @@ public final class AllowlistStore {
         return count;
     }
 
-    public List<AllowlistViolation> evaluate(Collection<ModEntry> entries) {
+    public List<Violation> evaluate(Collection<ModEntry> entries) {
         Map<String, Set<String>> current = snapshot.get();
-        List<AllowlistViolation> out = new ArrayList<>();
+        List<Violation> out = new ArrayList<>();
         for (ModEntry entry : entries) {
             Set<String> hashes = current.get(entry.modId().toLowerCase(Locale.ROOT));
-            if (hashes == null) out.add(new AllowlistViolation(entry, AllowlistVerdict.UNKNOWN_MOD));
+            if (hashes == null) out.add(new Violation(entry, Verdict.UNKNOWN_MOD));
             else if (!hashes.contains("*") && !hashes.contains(entry.sha256Hex()))
-                out.add(new AllowlistViolation(entry, AllowlistVerdict.HASH_MISMATCH));
+                out.add(new Violation(entry, Verdict.HASH_MISMATCH));
         }
         return List.copyOf(out);
     }
