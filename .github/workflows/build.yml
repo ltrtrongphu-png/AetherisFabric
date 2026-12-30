@@ -35,7 +35,7 @@ jobs:
           result=$?
           set -e
           cat server-smoke.log
-          grep -Fq 'Aetheris server mod initialized' server-smoke.log || { echo 'Aetheris entrypoint was not initialized.' >&2; exit 1; }
+          grep -Fq 'Aetheris Fabric server mod enabled' server-smoke.log || { echo 'Aetheris entrypoint was not initialized.' >&2; exit 1; }
           grep -Fq 'Done (' server-smoke.log || { echo 'Dedicated server did not become ready.' >&2; exit 1; }
           if [[ $result -ne 124 && $result -ne 143 && $result -ne 0 ]]; then exit "$result"; fi
       - name: Upload server smoke log
