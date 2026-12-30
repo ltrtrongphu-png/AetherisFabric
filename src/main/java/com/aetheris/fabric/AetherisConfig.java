@@ -99,7 +99,7 @@ public final class AetherisConfig {
 
     private String get(String key) { return values.getProperty(key); }
     public int keyId() { return boundedInt("handshake.key-id", 1, 0, 255); }
-    public int timeoutSeconds() { return boundedInt("handshake.timeout-seconds", 15, 1, 300); }
+    public int timeoutSeconds() { return boundedInt("handshake.timeout-seconds", 15, 1, 30); }
     /** 0 disables periodic heartbeat verification. */
     public int heartbeatMinutes() { return boundedInt("handshake.heartbeat-minutes", 10, 0, 1440); }
     public boolean kickIfMissingClient() { return Boolean.parseBoolean(get("handshake.kick-if-missing-client")); }

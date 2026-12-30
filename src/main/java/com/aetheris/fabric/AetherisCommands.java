@@ -1,6 +1,5 @@
 package com.aetheris.fabric;
 
-import com.aetheris.core.AllowlistViolation;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -118,11 +117,11 @@ public final class AetherisCommands {
             reply(context, player.getName().getString() + " [" + state + "]: no valid client report yet.");
             return 1;
         }
-        List<AllowlistViolation> violations = mod.allowlist().evaluate(report.entries());
+        List<AllowlistStore.Violation> violations = mod.allowlist().evaluate(report.entries());
         reply(context, player.getName().getString() + " [" + state + "]: "
                 + report.entries().size() + " mods, " + violations.size()
                 + " not allowlisted (client " + report.modVersion() + ").");
-        for (AllowlistViolation finding : violations.stream().limit(40).toList()) {
+        for (AllowlistStore.Violation finding : violations.stream().limit(40).toList()) {
             var entry = finding.entry();
             reply(context, " - " + entry.modId() + " " + entry.version() + " ["
                     + finding.verdict() + "] " + entry.sha256Hex());

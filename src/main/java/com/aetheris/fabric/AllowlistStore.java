@@ -32,6 +32,14 @@ public final class AllowlistStore {
     public AllowlistStore(Path directory) throws IOException {
         Files.createDirectories(directory);
         this.file = directory.resolve("allowlist.properties");
+        if (Files.notExists(file)) {
+            // Match the Paper baseline without granting a wildcard to the Aetheris client itself.
+            persist(Map.of(
+                    "minecraft", Set.of("*"),
+                    "fabricloader", Set.of("*"),
+                    "fabric-api", Set.of("*")
+            ));
+        }
         reload();
     }
 

@@ -1,6 +1,5 @@
 package com.aetheris.fabric;
 
-import com.aetheris.core.AllowlistViolation;
 import com.aetheris.core.HandshakeCodec;
 import com.aetheris.core.HandshakeCodec.HandshakeException;
 import com.aetheris.core.HandshakeCodec.ModEntry;
@@ -106,11 +105,11 @@ public final class AetherisFabricMod implements ModInitializer {
             identity = keyResult.identity();
 
             PayloadTypeRegistry.clientboundPlay().register(
-                    AetherisPayload.CHALLENGE_TYPE, AetherisPayload.CHALLENGE_CODEC);
+                    ProtocolPayloads.Challenge.TYPE, ProtocolPayloads.Challenge.CODEC);
             PayloadTypeRegistry.serverboundPlay().register(
-                    AetherisPayload.REPORT_TYPE, AetherisPayload.REPORT_CODEC);
-            ServerPlayNetworking.registerGlobalReceiver(AetherisPayload.REPORT_TYPE,
-                    (payload, context) -> receiveReport(context.server(), context.player(), payload.data()));
+                    ProtocolPayloads.Report.TYPE, ProtocolPayloads.Report.CODEC);
+            ServerPlayNetworking.registerGlobalReceiver(ProtocolPayloads.Report.TYPE,
+                    (payload, context) -> receiveReport(context.server(), context.player(), payload.bytes()));
 
             ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> onJoin(handler.player));
             ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onQuit(handler.player.getUUID()));
@@ -294,7 +293,7 @@ public final class AetherisFabricMod implements ModInitializer {
     }
 
     private boolean trySendChallenge(ServerPlayer player, Session session, boolean heartbeat, long now) {
-        if (!ServerPlayNetworking.canSend(player, AetherisPayload.CHALLENGE_TYPE)) {
+        if (!ServerPlayNetworking.canSend(player, ProtocolPayloads.Challenge.TYPE)) {
             return false;
         }
         try {
@@ -302,7 +301,7 @@ public final class AetherisFabricMod implements ModInitializer {
             Round round = new Round(challenge, heartbeat, now + config.timeoutSeconds() * 1_000L);
             session.round = round;
             ServerPlayNetworking.send(player,
-                    new AetherisPayload(AetherisPayload.CHALLENGE_TYPE, challenge.wireBytes()));
+                    new ProtocolPayloads.Challenge(challenge.wireBytes()));
             return true;
         } catch (GeneralSecurityException | RuntimeException ex) {
             session.round = null;
@@ -376,7 +375,7 @@ public final class AetherisFabricMod implements ModInitializer {
                 ? Long.MAX_VALUE
                 : System.currentTimeMillis() + config.heartbeatMinutes() * 60_000L;
 
-        List<AllowlistViolation> violations = allowlist.evaluate(report.entries());
+        List<AllowlistStore.Violation> violations = allowlist.evaluate(report.entries());
         ServerPlayer player = server.getPlayerList().getPlayer(id);
         String name = player == null ? id.toString() : player.getName().getString();
         if (violations.isEmpty()) {
@@ -434,13 +433,13 @@ public final class AetherisFabricMod implements ModInitializer {
         }
     }
 
-    private String formatViolations(String playerName, ReportContents report, List<AllowlistViolation> violations) {
+    private String formatViolations(String playerName, ReportContents report, List<AllowlistStore.Violation> violations) {
         StringBuilder out = new StringBuilder("Aetheris: ").append(playerName)
                 .append(" reported ").append(violations.size()).append(" unapproved mod(s) (client ")
                 .append(report.modVersion()).append("):");
         int shown = Math.min(12, violations.size());
         for (int i = 0; i < shown; i++) {
-            AllowlistViolation finding = violations.get(i);
+            AllowlistStore.Violation finding = violations.get(i);
             ModEntry entry = finding.entry();
             out.append("\n - ").append(entry.modId()).append(' ').append(entry.version())
                     .append(" [").append(finding.verdict()).append("] sha256=")
@@ -466,25 +465,6 @@ public final class AetherisFabricMod implements ModInitializer {
     public static boolean isRestricted(ServerPlayer player) {
         AetherisFabricMod active = instance;
         return active == null || active.isRestricted(player.getUUID());
-    }
-
-    public static boolean blockIfPending(ServerPlayer player) {
-        AetherisFabricMod active = instance;
-        if (active == null || active.isRestricted(player.getUUID())) {
-            if (active != null) {
-                active.notifyPending(player);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    private void notifyPending(ServerPlayer player) {
-        long cooldown = config.messageCooldownSeconds() * 1_000L;
-        if (messageCooldown.tryAcquire(player.getUUID(), System.currentTimeMillis(), cooldown)) {
-            player.sendSystemMessage(Component.literal(
-                    "Aetheris: Bạn chưa hoàn tất xác minh client nên thao tác này đang bị khóa."));
-        }
     }
 
     public boolean addAllowlist(String modId, String hash) throws IOException {
