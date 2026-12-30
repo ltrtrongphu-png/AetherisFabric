@@ -1,0 +1,60 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.17.21'
+}
+group = project.maven_group
+version = project.mod_version
+base { archivesName = project.archives_base_name }
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+sourceSets {
+    main {
+        java { exclude 'com/legendary/addon/**' }
+        resources { exclude 'paper-plugin.yml', 'config.yml', 'allowlist.yml' }
+    }
+    test {
+        java { exclude 'com/legendary/addon/**' }
+    }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+}
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    testLogging { events 'failed', 'skipped' }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+loom {
+    runs {
+        server {
+            server()
+            name 'Aetheris dedicated server smoke'
+            runDir 'run'
+        }
+    }
+}
+
+jar { archiveBaseName = 'AetherisFabric' }
