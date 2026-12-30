@@ -162,6 +162,14 @@ public final class AetherisFabricMod implements ModInitializer {
         return true;
     }
 
+    private void notifyPending(ServerPlayer player) {
+        long cooldown = config.messageCooldownSeconds() * 1_000L;
+        if (messageCooldown.tryAcquire(player.getUUID(), System.currentTimeMillis(), cooldown)) {
+            player.sendSystemMessage(Component.literal(
+                    "Aetheris: Bạn chưa hoàn tất xác minh client nên thao tác này đang bị khóa."));
+        }
+    }
+
     public boolean isRestricted(UUID id) {
         if (config == null) {
             return true;
