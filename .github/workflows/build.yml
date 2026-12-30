@@ -25,8 +25,19 @@ jobs:
           java-version: '25'
       - name: Build and test protocol vectors
         run: ./gradlew --no-daemon clean build
-      - name: Prepare dedicated server EULA
-        run: mkdir -p run && printf 'eula=true\n' > run/eula.txt
+      - name: Prepare dedicated server EULA and properties
+        shell: bash
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          cat > run/server.properties <<'EOF'
+          server-ip=127.0.0.1
+          server-port=25565
+          online-mode=false
+          max-players=2
+          view-distance=4
+          simulation-distance=4
+          EOF
       - name: Start dedicated Fabric server
         shell: bash
         run: |
